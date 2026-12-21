@@ -12,41 +12,41 @@ const WARD_COLORS = {
 };
 
 const SAMPLE_ADDRESSES_CSV = `ID,名称,住所,カテゴリ,スコア値
-S01,堺市役所付近,大阪府堺市堺区南瓦町3-1,行政,92
+S01,堺市役所,大阪府堺市堺区南瓦町3-1,行政,92
 S02,浅香山エリア拠点,堺市堺区浅香山町2-5-1,調査点,78
 S03,三宝エリア拠点,堺区神南辺町1丁1,調査点,64
-S04,緑ヶ丘中町(神石小・街区号),堺区緑ヶ丘中町1丁1街区20号,住宅,85
+S04,緑ヶ丘中町エリア,堺区緑ヶ丘中町1丁1街区20号,住宅,85
 S05,三国丘駅周辺,堺区向陵中町2丁4-10,商業,95
 S06,深井駅周辺,中区深井沢町3290,商業,88
-S07,深井清水町(道路GIS・東深井小),中区深井清水町3800,商業,91
-S08,深井清水町(道路GIS・深井小),中区深井清水町1070,住宅,74
-S09,陶器北(道路GIS・東陶器小),中区陶器北236,調査点,68
-S10,福田(道路GIS・福田小),中区福田700,住宅,72
-S11,深井北町(枝番・深井小),中区深井北町637-35,住宅,80
-S12,深井北町(枝番・深井西小),中区深井北町637-34,住宅,77
-S13,北野田駅周辺(高野線GIS),東区北野田79,商業,90
-S14,白鷺エリアA(中百舌鳥中),東区白鷺町1丁5-2,住宅,83
-S15,白鷺エリアB(東百舌鳥中),東区野尻町100,住宅,79
-S16,丈六エリア(登美丘中),東区丈六40,住宅,71
+S07,深井清水町 東側,中区深井清水町3800,商業,91
+S08,深井清水町 西側,中区深井清水町1070,住宅,74
+S09,陶器北エリア,中区陶器北236,調査点,68
+S10,福田エリア,中区福田700,住宅,72
+S11,深井北町 A街区,中区深井北町637-35,住宅,80
+S12,深井北町 B街区,中区深井北町637-34,住宅,77
+S13,北野田駅周辺,東区北野田79,商業,90
+S14,白鷺エリア A,東区白鷺町1丁5-2,住宅,83
+S15,白鷺エリア B,東区野尻町100,住宅,79
+S16,丈六エリア,東区丈六40,住宅,71
 S17,初芝エリア,東区日置荘西町2丁1-1,商業,84
 S18,鳳駅周辺,西区鳳東町1丁20,商業,93
-S19,鳳北町(浜寺東小側),西区鳳北町9丁520,住宅,76
-S20,鳳北町(鳳小側),西区鳳北町9丁100,住宅,82
+S19,鳳北町 北側,西区鳳北町9丁520,住宅,76
+S20,鳳北町 南側,西区鳳北町9丁100,住宅,82
 S21,浜寺公園エリア,西区浜寺公園町2丁,施設,89
-S22,草部(道路GIS・福泉上小),西区草部1553,住宅,70
-S23,草部(番地・福泉東小),西区草部956,住宅,75
+S22,草部 北部,西区草部1553,住宅,70
+S23,草部 南部,西区草部956,住宅,75
 S24,泉ケ丘エリア,南区茶山台1丁2-1,商業,94
 S25,栂・美木多エリア,南区原山台2丁2-1,商業,86
 S26,光明池エリア,南区新檜尾台2丁1-1,商業,88
 S27,高倉台エリア,南区高倉台3丁5-1,住宅,73
 S28,晴美台エリア,南区晴美台2丁1-1,住宅,69
 S29,中百舌鳥駅周辺,北区中百舌鳥町2丁100,商業,97
-S30,新金岡(新金岡東小),北区新金岡町1丁2街区,住宅,81
-S31,新金岡(新金岡小),北区新金岡町1丁4街区,住宅,84
-S32,金岡町(番地なし・仮割当デモ),北区金岡町,調査点,60
-S33,長曽根町(道路GIS・東三国丘小),北区長曽根町1935,住宅,87
-S34,美原区黒山(道路GIS・美原北小),美原区黒山706,行政,78
-S35,美原区南余部(黒山小・美原西中),美原区南余部100,住宅,66`;
+S30,新金岡 2街区,北区新金岡町1丁2街区,住宅,81
+S31,新金岡 4街区,北区新金岡町1丁4街区,住宅,84
+S32,金岡町（番地未記載）,北区金岡町,調査点,60
+S33,長曽根町エリア,北区長曽根町1935,住宅,87
+S34,美原区役所付近,美原区黒山706,行政,78
+S35,美原区南余部,美原区南余部100,住宅,66`;
 
 const BUILDER_METRICS = [
   { key: 'pop_total', label: '総人口', fmt: 'int', defaultOn: true },
@@ -154,11 +154,11 @@ const PALETTES = {
 function statusBadgeHtml(status) {
   switch (status) {
     case 'MATCHED': return '<span class="pill pill-ok">確定</span>';
-    case 'MATCHED_BANCHI': return '<span class="pill pill-banchi">番地確定</span>';
-    case 'MATCHED_GEO': return '<span class="pill pill-geo">GIS境界確定</span>';
+    case 'MATCHED_BANCHI': return '<span class="pill pill-banchi">確定(番地)</span>';
+    case 'MATCHED_GEO': return '<span class="pill pill-geo">確定(境界)</span>';
     case 'PROVISIONAL': return '<span class="pill pill-prov">仮割当</span>';
     case 'NEEDS_REVIEW': return '<span class="pill pill-warn">要確認</span>';
-    default: return '<span class="pill pill-err">未一致</span>';
+    default: return '<span class="pill pill-err">対象外</span>';
   }
 }
 
@@ -1156,53 +1156,10 @@ class SakaiApp {
   }
 
   bindMatcherControls() {
-    const sForm = document.getElementById('single-match-form');
-    const sInput = document.getElementById('single-match-input');
-    const sOut = document.getElementById('single-match-output');
     const provChk = document.getElementById('chk-provisional-mode');
-
-    const runSingle = (addr) => {
-      const m = this.matcher.match(addr, { provisional: this.provisionalMode });
-      if (m.status === 'UNMATCHED') {
-        sOut.innerHTML = `<div class="rule-item"><span class="pill pill-err">未一致</span> ${escHtml(m.reason)}</div>`;
-        return;
-      }
-      const ef = this.elemByName.get(m.elementary);
-      const jf = this.jhsByName.get(m.juniorHigh);
-      sOut.innerHTML = `
-        <div class="card" style="background:var(--surface-subtle);padding:12px;">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-            <div><strong>${escHtml(m.ward)} ${escHtml(m.town)}</strong> ${m.banchi ? `（番地・街区: ${escHtml(m.banchi)}）` : ''}</div>
-            ${statusBadgeHtml(m.status)}
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-bottom:8px;">
-            <div class="kpi-mini" style="background:var(--surface);"><div class="kpi-mini-label">小学校区</div><div style="font-weight:800;font-size:15px;">${escHtml(m.elementaryCandidates.join(' / '))}</div></div>
-            <div class="kpi-mini" style="background:var(--surface);"><div class="kpi-mini-label">中学校区</div><div style="font-weight:800;font-size:15px;">${escHtml(m.juniorHighCandidates.join(' / '))}</div></div>
-          </div>
-          <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">判定根拠：${escHtml(m.reason)}</div>
-          ${m.officialNotes ? `<div class="rule-note" style="margin-bottom:6px;">公式備考：${escHtml(m.officialNotes)}</div>` : ''}
-          ${m.kyoka.length > 0 ? `<div style="font-size:12px;color:var(--teal);margin-bottom:8px;">指定校変更許可区域該当：${m.kyoka.map((k) => `${k.permittedElem || '—'}/${k.permittedJhs || '—'}${k.note ? `(${k.note})` : ''}`).join('、')}</div>` : ''}
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${ef ? `<button type="button" class="btn btn-sm btn-primary" data-sjump="elementary" data-sid="${ef.properties.id}">小学校区を地図で見る</button>` : ''}
-            ${jf ? `<button type="button" class="btn btn-sm" data-sjump="junior_high" data-sid="${jf.properties.id}">中学校区を地図で見る</button>` : ''}
-          </div>
-        </div>`;
-      sOut.querySelectorAll('[data-sjump]').forEach((b) => {
-        b.addEventListener('click', () => {
-          if (m.coord) this.quickPin = { lng: m.coord[0], lat: m.coord[1], label: `${m.ward}${m.town}` };
-          this.focusDistrict(b.dataset.sjump, b.dataset.sid);
-        });
-      });
-    };
-
-    sForm.addEventListener('submit', (e) => { e.preventDefault(); if (sInput.value.trim()) runSingle(sInput.value.trim()); });
-    document.querySelectorAll('[data-sample-addr]').forEach((btn) => {
-      btn.addEventListener('click', () => { sInput.value = btn.dataset.sampleAddr; runSingle(btn.dataset.sampleAddr); });
-    });
 
     provChk.addEventListener('change', () => {
       this.provisionalMode = provChk.checked;
-      if (sInput.value.trim()) runSingle(sInput.value.trim());
       if (this.batchRaw) this.executeBatchMatch();
     });
 
@@ -1345,8 +1302,14 @@ class SakaiApp {
 
   renderBatchResults() {
     const outSection = document.getElementById('batch-results-area');
-    if (this.batchResults.length === 0) { outSection.hidden = true; return; }
+    const emptyGuide = document.getElementById('batch-empty-guide');
+    if (this.batchResults.length === 0) {
+      outSection.hidden = true;
+      if (emptyGuide) emptyGuide.hidden = false;
+      return;
+    }
     outSection.hidden = false;
+    if (emptyGuide) emptyGuide.hidden = true;
 
     const total = this.batchResults.length;
     const cExact = this.batchResults.filter((x) => x.match.status === 'MATCHED').length;
@@ -1355,14 +1318,14 @@ class SakaiApp {
     const cProv = this.batchResults.filter((x) => x.match.status === 'PROVISIONAL').length;
     const cRev = this.batchResults.filter((x) => x.match.status === 'NEEDS_REVIEW').length;
     const cUnm = this.batchResults.filter((x) => x.match.status === 'UNMATCHED').length;
+    const confirmed = cExact + cBanchi + cGeo;
     const countable = total - cUnm - (this.provisionalMode ? 0 : cRev);
 
     document.getElementById('batch-kpi-cards').innerHTML = `
       <div class="kpi-card"><div class="kpi-card-label">集計対象 / 総件数</div><div class="kpi-card-value">${fmtNum(countable)}<span style="font-size:13px;font-weight:600;color:var(--text-muted);">/${total}</span></div><div class="kpi-card-sub">集計反映率 ${fmtDec((countable / total) * 100)}%</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">町丁・番地確定</div><div class="kpi-card-value" style="color:var(--primary);">${fmtNum(cExact + cBanchi)}</div><div class="kpi-card-sub">町丁${cExact} / 番地${cBanchi}</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">道路・線路GIS確定</div><div class="kpi-card-value" style="color:var(--teal);">${fmtNum(cGeo)}</div><div class="kpi-card-sub">8境界エリア自動判定</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">${this.provisionalMode ? '仮割当（主学区）' : '要確認（未集計）'}</div><div class="kpi-card-value" style="color:var(--amber);">${fmtNum(this.provisionalMode ? cProv : cRev)}</div><div class="kpi-card-sub">${this.provisionalMode ? '統計集計に含む' : '厳密モード'}</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">未一致</div><div class="kpi-card-value" style="color:var(--danger);">${fmtNum(cUnm)}</div><div class="kpi-card-sub">堺市外または不正</div></div>
+      <div class="kpi-card"><div class="kpi-card-label">校区確定</div><div class="kpi-card-value" style="color:var(--primary);">${fmtNum(confirmed)}</div><div class="kpi-card-sub">町丁${cExact}・番地${cBanchi}・境界${cGeo}</div></div>
+      <div class="kpi-card"><div class="kpi-card-label">${this.provisionalMode ? '仮割当（主学区）' : '要確認（未集計）'}</div><div class="kpi-card-value" style="color:var(--amber);">${fmtNum(this.provisionalMode ? cProv : cRev)}</div><div class="kpi-card-sub">${this.provisionalMode ? '統計集計に含む' : '厳密判定'}</div></div>
+      <div class="kpi-card"><div class="kpi-card-label">対象外・未一致</div><div class="kpi-card-value" style="color:var(--danger);">${fmtNum(cUnm)}</div><div class="kpi-card-sub">堺市外など</div></div>
     `;
 
     const table = document.getElementById('batch-table');

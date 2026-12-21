@@ -69,7 +69,7 @@
           <div class="sidebar-section">
             <label class="section-label" for="map-quick-search">住所・学校名 クイック検索</label>
             <form id="map-quick-search-form" style="display:flex;gap:6px;">
-              <input id="map-quick-search" class="input" type="search" placeholder="例: 中区深井清水町3800 / 浅香山小" autocomplete="off">
+              <input id="map-quick-search" class="input" type="search" placeholder="例: 堺区南瓦町3-1 / 浅香山小学校" autocomplete="off">
               <button type="submit" class="btn btn-primary btn-sm">検索</button>
             </form>
             <div id="map-quick-result"></div>
@@ -188,57 +188,50 @@
     <section role="tabpanel" aria-labelledby="tab-matcher" data-panel="matcher" hidden="until-found">
       <div class="panel-inner">
         <div class="matcher-grid">
-          <!-- Left: Single & Batch Input -->
+          <!-- Left: CSV / Excel Input -->
           <div style="display:flex;flex-direction:column;gap:14px;">
             <div class="card">
-              <h2 class="card-title">1. 単一住所 高精度突合テスト</h2>
-              <form id="single-match-form" style="display:flex;gap:8px;margin-bottom:8px;">
-                <input id="single-match-input" class="input" type="text" placeholder="例: 中区深井清水町3800 / 堺区緑ヶ丘中町1丁1街区20号">
-                <button type="submit" class="btn btn-primary">判定</button>
-              </form>
-              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
-                <button type="button" class="btn btn-sm" data-sample-addr="中区深井清水町3800">深井清水町3800(道路GIS)</button>
-                <button type="button" class="btn btn-sm" data-sample-addr="中区陶器北236">陶器北236(道路GIS)</button>
-                <button type="button" class="btn btn-sm" data-sample-addr="堺区緑ヶ丘中町1丁1街区20号">緑ヶ丘中町1街区20号</button>
-                <button type="button" class="btn btn-sm" data-sample-addr="東区北野田79">北野田79(高野線GIS)</button>
-                <button type="button" class="btn btn-sm" data-sample-addr="北区金岡町">北区金岡町(番地なし)</button>
-              </div>
-              <div id="single-match-output"></div>
-            </div>
-
-            <div class="card">
               <div class="card-title">
-                <span>2. 一括CSV / 住所リスト突合</span>
-                <button type="button" class="btn btn-sm btn-primary" id="btn-load-sample-csv">サンプル35件を読込</button>
+                <span>住所リストから校区を一括判定</span>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-load-sample-csv">お試しデータ（35件）で試す</button>
               </div>
 
-              <label class="switch-row" style="margin-bottom:10px;">
+              <label class="switch-row" style="margin-bottom:12px;">
                 <input type="checkbox" id="chk-provisional-mode" checked>
                 <div>
-                  <div style="font-size:13px;font-weight:700;">町丁の主たる学区へ仮割当して統計集計に含める（推奨）</div>
+                  <div style="font-size:13px;font-weight:700;">番地がない住所も主たる学区へ仮割当して集計する</div>
                   <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
-                    ONにすると、番地未入力・枝番不足で複数候補になる行も、MLIT番地分布に基づく主たる学区へ「仮割当」として100%自動集計します（OFFで厳密判定モード）。
+                    番地未入力などで複数の学区候補がある住所も、その町丁で最も割合の大きい学区へ「仮割当」として統計集計に含めます（OFFにすると「要確認」として集計から除外します）。
                   </div>
                 </div>
               </label>
 
               <div id="csv-dropzone" class="dropzone" tabindex="0" role="button" aria-label="CSVファイルをドロップまたはクリックして選択">
-                <div style="font-weight:700;margin-bottom:4px;">CSV / TSV ファイルをドロップ、またはクリックして選択</div>
-                <div style="font-size:12px;color:var(--text-muted);">UTF-8 / Shift-JIS 自動判定・ブラウザ内完結処理（外部送信なし）</div>
-                <input id="csv-file-input" type="file" accept=".csv,.tsv,.txt" hidden>
+                <div style="font-weight:700;margin-bottom:4px;">CSVファイルをドロップ、またはクリックして選択</div>
+                <div style="font-size:12px;color:var(--text-muted);">文字コード（UTF-8 / Shift-JIS）自動判定・データは外部送信されません</div>
+                <input id="csv-file-input" type="file" accept=".csv,.txt" hidden>
               </div>
 
-              <div style="margin-top:10px;">
-                <label for="csv-paste-area" style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px;">または住所リスト / CSVテキストを直接貼り付け</label>
-                <textarea id="csv-paste-area" class="textarea" rows="5" placeholder="ID,住所,カテゴリ,金額&#10;1,堺市中区深井清水町3800,商業,120&#10;2,堺市北区中百舌鳥町2丁100,住宅,85"></textarea>
+              <div style="margin-top:12px;">
+                <label for="csv-paste-area" style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px;">または、Excel・スプレッドシートからコピーした住所をそのまま貼り付け</label>
+                <textarea id="csv-paste-area" class="textarea" rows="5" placeholder="例（1行1住所、または表のコピーそのまま）:&#10;堺区南瓦町3-1&#10;北区中百舌鳥町2丁100&#10;中区深井沢町3290"></textarea>
               </div>
               <div id="batch-col-row" hidden style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-                <label for="csv-addr-col" style="font-size:12.5px;font-weight:600;white-space:nowrap;">住所列：</label>
+                <label for="csv-addr-col" style="font-size:12.5px;font-weight:600;white-space:nowrap;">住所が入っている列：</label>
                 <select id="csv-addr-col" class="select" style="width:auto;min-width:160px;"></select>
               </div>
               <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary" id="btn-run-paste">突合・集計を実行</button>
+                <button type="button" class="btn btn-primary" id="btn-run-paste">校区を判定・集計する</button>
               </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title">使い方（3ステップ）</h2>
+              <ol style="margin:0;padding-left:18px;font-size:12.5px;color:var(--text-muted);line-height:1.75;">
+                <li><strong>住所リストを読み込む</strong>：CSVファイルを選ぶか、Excelから住所列をコピーして貼り付けます（1件だけの確認は「地図マップ」タブの検索欄から行えます）。</li>
+                <li><strong>自動で小学校区・中学校区を判定</strong>：堺市公式の町丁・番地・道路境界ルールに基づき、各行に小学校区と中学校区を付与します。</li>
+                <li><strong>集計・地図反映・CSV出力</strong>：学区別の件数集計や「自由統計・比較分析」タブでのクロス集計、地図への色分け反映、Excel用CSVのダウンロードができます。</li>
+              </ol>
             </div>
           </div>
 
@@ -249,7 +242,7 @@
 
               <div class="toolbar">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm btn-active" data-batch-tab="detail">明細テーブル</button>
+                  <button type="button" class="btn btn-sm btn-active" data-batch-tab="detail">明細一覧</button>
                   <button type="button" class="btn btn-sm" data-batch-tab="agg_elem">小学校区別集計</button>
                   <button type="button" class="btn btn-sm" data-batch-tab="agg_jhs">中学校区別集計</button>
                 </div>
@@ -270,14 +263,11 @@
               </div>
             </div>
 
-            <div class="card" style="margin-top:12px;">
-              <h3 class="card-title">高精度突合エンジン v2 の判定ステップ</h3>
-              <ol style="margin:0;padding-left:18px;font-size:12.5px;color:var(--text-muted);line-height:1.7;">
-                <li><strong>町丁一意確定（310ルール）</strong>：表記揺れ・漢数字・区名/丁省略を自動正規化して即確定。</li>
-                <li><strong>番地・枝番・街区号AST確定（全176数値ルール）</strong>：<code>1街区（14〜25号）</code>・<code>637-34/35</code>・<code>17街区（1号を除く）</code>等の複雑条件を完全評価。</li>
-                <li><strong>道路・線路境界GIS空間確定（全8箇所）</strong>：陶器北・福田・深井清水町・草部・御池台2丁・長曽根町・黒山・登美丘東小（南海高野線）をMLIT街区位置参照情報（23.0a）×国土数値情報で自動空間判定。</li>
-                <li><strong>仮割当オプション</strong>：番地未入力・枝番不足の行も「仮割当」として統計集計へ100%組込可能（出力CSVに仮割当フラグを明記）。</li>
-              </ol>
+            <div id="batch-empty-guide" class="card">
+              <div style="text-align:center;padding:28px 14px;color:var(--text-muted);">
+                <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px;">左側からCSVまたは住所リストを読み込むと、ここに判定結果と集計表が表示されます</div>
+                <div style="font-size:12.5px;margin-bottom:14px;">まずは「お試しデータ（35件）で試す」を押すと、実際の判定結果・地図反映・集計表の動きをすぐ確認できます。</div>
+              </div>
             </div>
           </div>
         </div>
