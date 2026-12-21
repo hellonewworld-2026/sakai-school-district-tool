@@ -21,6 +21,10 @@
       <div class="header-actions">
         <span class="badge-stat">総人口 <strong id="hdr-pop">—</strong></span>
         <span class="badge-stat">学区 <strong id="hdr-schools">—</strong></span>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-help">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+          使い方ガイド
+        </button>
         <button type="button" class="btn btn-sm" id="btn-sources">
           <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
           出典・精度
@@ -44,7 +48,7 @@
         </button>
         <button type="button" class="tab-btn" role="tab" id="tab-matcher" data-tab="matcher" aria-selected="false">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          住所突合・一括集計
+          住所リスト校区判定
           <span id="tab-match-count" class="tab-count" hidden>0</span>
         </button>
         <button type="button" class="tab-btn" role="tab" id="tab-analytics" data-tab="analytics" aria-selected="false">
@@ -72,6 +76,7 @@
               <input id="map-quick-search" class="input" type="search" placeholder="例: 堺区南瓦町3-1 / 浅香山小学校" autocomplete="off">
               <button type="submit" class="btn btn-primary btn-sm">検索</button>
             </form>
+            <div class="field-hint">住所1件の校区確認や、学校名での地図ジャンプができます。</div>
             <div id="map-quick-result"></div>
           </div>
 
@@ -84,7 +89,7 @@
           </div>
 
           <div class="sidebar-section">
-            <label class="section-label" for="map-metric">色分け統計テーマ（コロプレス）</label>
+            <label class="section-label" for="map-metric">色分けテーマ（統計マップ）</label>
             <select id="map-metric" class="select">
               <option value="ward">行政区（7区色分け）</option>
               <option value="pop_total">総人口（令和8年10月末）</option>
@@ -92,10 +97,11 @@
               <option value="age_0_5">未就学児人口（0〜5歳）</option>
               <option value="aging_rate">高齢化率（65歳以上％）</option>
               <option value="density">人口密度（人/km²）</option>
-              <option value="match_count">突合データ件数（CSV突合連動）</option>
-              <option value="match_rate">突合率（人口1万人あたり件数）</option>
-              <option value="custom_value">カスタム集計値（自由統計連動）</option>
+              <option value="match_count">読込データ件数（住所リスト連動）</option>
+              <option value="match_rate">人口1万人あたりの読込データ件数</option>
+              <option value="custom_value">自由統計で選んだ指標</option>
             </select>
+            <div class="field-hint">人口や読込データの件数に応じて学区を濃淡で色分けします。</div>
           </div>
 
           <div class="sidebar-section">
@@ -110,7 +116,7 @@
               <label class="toggle-item"><input type="checkbox" id="chk-railways" checked> 鉄道路線・駅名（48駅）</label>
               <label class="toggle-item"><input type="checkbox" id="chk-schools" checked> 学校位置ピン</label>
               <label class="toggle-item"><input type="checkbox" id="chk-labels" checked> 学区名ラベル</label>
-              <label class="toggle-item"><input type="checkbox" id="chk-matched-pins" checked> 突合住所プロット</label>
+              <label class="toggle-item"><input type="checkbox" id="chk-matched-pins" checked> 読込住所の位置ピン</label>
             </div>
           </div>
         </aside>
@@ -145,6 +151,9 @@
     <!-- TAB 2: DATABASE -->
     <section role="tabpanel" aria-labelledby="tab-database" data-panel="database" hidden="until-found">
       <div class="panel-inner">
+        <div class="help-banner">
+          <span><strong>一覧データベースの使い方：</strong>堺市公式の4つの一覧表を切り替えて検索・並び替えができます。行をクリックすると「地図マップ」の該当学区へ移動し、「CSV出力」でExcel用ファイルを保存できます。</span>
+        </div>
         <div class="toolbar">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-active" data-db-view="elementary">小学校区マスタ (92)</button>
@@ -287,19 +296,40 @@
               <button type="button" class="btn btn-sm btn-primary" id="btn-builder-to-map">選択指標を地図に反映</button>
               <button type="button" class="btn btn-sm" id="btn-builder-export">
                 <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                カスタム集計CSV出力
+                集計結果をCSV出力
               </button>
             </div>
           </div>
 
+          <div id="builder-csv-notice" class="help-banner">
+            <span>
+              <strong>ヒント：</strong>現在は堺市公式の人口統計を表示しています。「住所リスト校区判定」タブでCSVやExcelの住所リストを読み込むと、学区ごとの<strong>読込データ件数</strong>や分類別の内訳・数値の合計/平均をここで集計できます。
+            </span>
+            <button type="button" class="btn btn-sm" id="btn-goto-matcher">住所リストを読み込む ↗</button>
+          </div>
+
+          <details class="help-details">
+            <summary>❓ 用語・各設定の意味を見る（読込データ件数・分類列・数値列とは？）</summary>
+            <div class="help-details-body">
+              <ul style="margin:0;padding-left:18px;">
+                <li><strong>読込データ件数（旧：突合件数）</strong>：「住所リスト校区判定」タブで読み込んだ住所データのうち、その学区に該当した件数です。リスト未読込のときは <code>0</code> になります。</li>
+                <li><strong>人口1万人あたり件数</strong>：<code>読込データ件数 ÷ 学区総人口 × 10,000</code>。人口規模の違いを補正して発生率を比較できます。</li>
+                <li><strong>読込データの分類列（内訳集計）</strong>：読み込んだCSV/Excelに「業種」「種別」「担当」などの分類列がある場合に選ぶと、学区ごとの内訳件数（例：商業〇件・住宅〇件）を自動で列展開します。</li>
+                <li><strong>読込データの数値列（合計・平均）</strong>：読み込んだCSV/Excelに「売上」「面積」「人数」「スコア」などの数値列がある場合に選ぶと、学区ごとの合計・平均・最大・最小を算出します。</li>
+                <li><strong>将来児童比%</strong>：<code>0〜5歳（未就学児） ÷ 6〜11歳（小学生世代） × 100</code>。100%を超えると今後児童数が増える傾向を示します。</li>
+              </ul>
+            </div>
+          </details>
+
           <div class="builder-controls">
             <div class="builder-field">
-              <label>集計単位（グループ軸）</label>
+              <label>集計単位（どの単位でまとめるか）</label>
               <div class="seg-group seg-group-3" role="group" aria-label="集計単位">
                 <button type="button" class="seg-btn active" data-agg-unit="elementary">小学校区</button>
                 <button type="button" class="seg-btn" data-agg-unit="junior_high">中学校区</button>
                 <button type="button" class="seg-btn" data-agg-unit="ward">行政区(7)</button>
               </div>
+              <div class="field-hint">小学校区(92)・中学校区(43)・7区を自由に切替</div>
             </div>
 
             <div class="builder-field">
@@ -314,17 +344,19 @@
                 <option value="北区">北区</option>
                 <option value="美原区">美原区</option>
               </select>
+              <div class="field-hint">特定の区だけに絞って集計可能</div>
             </div>
 
             <div class="builder-field">
-              <label for="builder-pivot-col">CSVカテゴリ列（クロス集計）</label>
+              <label for="builder-pivot-col">読込データの分類列（内訳集計）</label>
               <select id="builder-pivot-col" class="select">
-                <option value="">なし（CSV未読込または使用しない）</option>
+                <option value="">なし（住所リスト未読込）</option>
               </select>
+              <div class="field-hint">例：「業種」「種別」等で学区別の内訳件数を集計</div>
             </div>
 
             <div class="builder-field">
-              <label for="builder-num-col">CSV数値列（合計・平均集計）</label>
+              <label for="builder-num-col">読込データの数値列（合計・平均）</label>
               <div style="display:flex;gap:6px;">
                 <select id="builder-num-col" class="select">
                   <option value="">なし</option>
@@ -336,10 +368,11 @@
                   <option value="min">最小</option>
                 </select>
               </div>
+              <div class="field-hint">例：「金額」「人数」等を学区ごとに合算・平均</div>
             </div>
           </div>
 
-          <div style="margin-bottom:6px;font-size:11.5px;font-weight:700;color:var(--text-muted);">表示する公式統計・分析列（クリックでON/OFF）</div>
+          <div style="margin-bottom:6px;font-size:11.5px;font-weight:700;color:var(--text-muted);">表に表示する項目（クリックで表示ON/OFF）</div>
           <div id="builder-metric-chips" class="metric-chip-bar"></div>
 
           <div id="builder-sort-status" role="status" class="sr-only"></div>
@@ -372,8 +405,8 @@
                   <option value="future_ratio">将来児童比率（0-5歳÷6-11歳）</option>
                   <option value="aging_rate">高齢化率（65歳以上）</option>
                   <option value="density">人口密度（人/km²）</option>
-                  <option value="match_count">突合データ件数</option>
-                  <option value="custom_num">CSV数値集計値</option>
+                  <option value="match_count">読込データ件数</option>
+                  <option value="custom_num">読込データの数値集計</option>
                 </select>
                 <select id="rank-order" class="select" style="width:auto;padding:4px 8px;font-size:12px;min-height:30px;" aria-label="並び順">
                   <option value="desc">上位15</option>
@@ -395,6 +428,45 @@
       </div>
     </section>
   </main>
+
+  <!-- Native Modal Dialog: How to Use All 4 Tabs -->
+  <dialog id="dialog-help" closedby="any" aria-labelledby="dialog-help-title">
+    <div class="dialog-head">
+      <h1 id="dialog-help-title">ツール全体の使い方ガイド</h1>
+      <button type="button" class="btn btn-sm" id="btn-close-help" aria-label="閉じる">閉じる</button>
+    </div>
+    <div class="dialog-body">
+      <h2 style="font-size:14px;margin:0 0 6px;">1. 地図マップ（1件の住所確認・地域把握）</h2>
+      <ul style="margin:0 0 12px;padding-left:18px;">
+        <li><strong>住所・学校名クイック検索</strong>：住所を1件入力すると、該当する小学校区・中学校区を判定して地図上でズーム表示します。</li>
+        <li><strong>学区をクリック</strong>：92小学校区／43中学校区をクリックすると、右パネルに人口統計・年齢構成・進学先・公式町丁ルールを表示します。</li>
+        <li><strong>色分けテーマ</strong>：総人口・小学生世代人口・高齢化率・読込データ件数などで地図を濃淡色分けできます。</li>
+      </ul>
+
+      <h2 style="font-size:14px;margin:0 0 6px;">2. 一覧データベース（公式マスタ検索・CSV出力）</h2>
+      <ul style="margin:0 0 12px;padding-left:18px;">
+        <li>小学校区（92）・中学校区（43）・町丁ルール（510）・指定校変更許可区域（57）の4つの公式一覧を検索・並び替え・CSV出力できます。</li>
+        <li>行をクリックすると「地図マップ」の該当学区へジャンプします。</li>
+      </ul>
+
+      <h2 style="font-size:14px;margin:0 0 6px;">3. 住所リスト校区判定（CSV・Excel一括処理）</h2>
+      <ul style="margin:0 0 12px;padding-left:18px;">
+        <li>お手元のCSVファイルをドロップ、またはExcelの表をコピー＆貼り付けすると、全行に<strong>小学校区・中学校区を自動付与</strong>します。</li>
+        <li><strong>仮割当オプション</strong>をONにすると、番地が書かれていない住所もその町丁の主たる学区へ仮割当し、100%統計集計に組み込めます。</li>
+      </ul>
+
+      <h2 style="font-size:14px;margin:0 0 6px;">4. 自由統計・比較分析（集計ビルダー・グラフ）</h2>
+      <ul style="margin:0;padding-left:18px;">
+        <li>小学校区・中学校区・7区を切り替えて、人口統計と読み込んだ住所リストの集計（<strong>読込データ件数</strong>・分類別の内訳・数値の合計/平均）を自由な表にまとめられます。</li>
+        <li>「選択指標を地図に反映」で集計結果をそのまま地図上で色分けし、「集計結果をCSV出力」でExcel用ファイルとして保存できます。</li>
+      </ul>
+    </div>
+    <div class="dialog-foot">
+      <form method="dialog">
+        <button type="submit" class="btn btn-primary" autofocus>閉じる</button>
+      </form>
+    </div>
+  </dialog>
 
   <!-- Native Modal Dialog for Official Sources & Accuracy Notice -->
   <dialog id="dialog-sources" closedby="any" aria-labelledby="dialog-sources-title">

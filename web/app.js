@@ -60,7 +60,7 @@ const BUILDER_METRICS = [
   { key: 'future_ratio', label: '将来児童比%', fmt: 'pct', defaultOn: true },
   { key: 'area_km2', label: '面積km²', fmt: 'dec2', defaultOn: false },
   { key: 'density', label: '人口密度', fmt: 'int', defaultOn: false },
-  { key: 'match_count', label: '突合件数', fmt: 'int', defaultOn: true },
+  { key: 'match_count', label: '読込データ件数', fmt: 'int', defaultOn: true },
   { key: 'match_rate', label: '人口1万人あたり', fmt: 'dec2', defaultOn: true },
 ];
 
@@ -350,6 +350,10 @@ class SakaiApp {
     const dlg = document.getElementById('dialog-sources');
     document.getElementById('btn-sources').addEventListener('click', () => { if (!dlg.open) dlg.showModal(); });
     document.getElementById('btn-close-sources').addEventListener('click', () => dlg.close());
+
+    const helpDlg = document.getElementById('dialog-help');
+    document.getElementById('btn-help')?.addEventListener('click', () => { if (helpDlg && !helpDlg.open) helpDlg.showModal(); });
+    document.getElementById('btn-close-help')?.addEventListener('click', () => helpDlg?.close());
   }
 
   setupDialogFallbacks() {
@@ -773,7 +777,7 @@ class SakaiApp {
             <span>小学生世代(6-11歳)</span><strong>${fmtNum(p.age_6_11)}人</strong>
             <span>高齢化率</span><strong>${fmtDec(p.aging_rate)}%</strong>
             <span>${this.layerType === 'elementary' ? '進学先中学' : '所属小学校'}</span><strong>${escHtml(this.layerType === 'elementary' ? p.jhs_str : p.elem_count + '校')}</strong>
-            ${this.batchResults.length > 0 ? `<span>突合件数</span><strong>${fmtNum(mc)}件</strong>` : ''}
+            ${this.batchResults.length > 0 ? `<span>読込データ件数</span><strong>${fmtNum(mc)}件</strong>` : ''}
             ${this.metric === 'custom_value' && cv != null ? `<span>${escHtml(this.customMapLabel)}</span><strong>${fmtDec(cv, 1)}</strong>` : ''}
           </div>`;
         tooltip.classList.add('visible');
@@ -815,8 +819,8 @@ class SakaiApp {
       age_0_5: '未就学児人口（0〜5歳）',
       aging_rate: '高齢化率（65歳以上％）',
       density: '人口密度（人/km²）',
-      match_count: '突合データ件数（件）',
-      match_rate: '突合率（人口1万人あたり）',
+      match_count: '読込データ件数（件）',
+      match_rate: '人口1万人あたり件数',
       custom_value: this.customMapLabel,
     };
 
@@ -862,7 +866,7 @@ class SakaiApp {
             <div class="kpi-mini"><div class="kpi-mini-label">小学生世代(6-11歳)</div><div class="kpi-mini-val">${fmtNum(totalKids)}人</div></div>
             <div class="kpi-mini"><div class="kpi-mini-label">未就学児(0-5歳)</div><div class="kpi-mini-val">${fmtNum(totalPre)}人</div></div>
             <div class="kpi-mini"><div class="kpi-mini-label">高齢化率(65歳+)</div><div class="kpi-mini-val">${fmtDec((totalSen / totalPop) * 100)}%</div></div>
-            <div class="kpi-mini"><div class="kpi-mini-label">突合済データ</div><div class="kpi-mini-val">${fmtNum(this.batchResults.length)}件</div></div>
+            <div class="kpi-mini"><div class="kpi-mini-label">読込済データ</div><div class="kpi-mini-val">${fmtNum(this.batchResults.length)}件</div></div>
           </div>
         </div>`;
       return;
@@ -939,7 +943,7 @@ class SakaiApp {
         <div class="kpi-mini"><div class="kpi-mini-label">高齢化率(65歳+)</div><div class="kpi-mini-val">${fmtDec(p.aging_rate)}%</div></div>
         ${this.batchResults.length > 0 ? `
           <div class="kpi-mini" style="grid-column:1/-1;background:var(--primary-soft);border-color:var(--primary);">
-            <div class="kpi-mini-label" style="color:var(--primary);">突合データ件数 / 人口1万人あたり</div>
+            <div class="kpi-mini-label" style="color:var(--primary);">読込データ件数 / 人口1万人あたり</div>
             <div class="kpi-mini-val" style="color:var(--primary);">${fmtNum(matchCnt)}件 <span style="font-size:12.5px;font-weight:600;">(${fmtDec(p.pop_total > 0 ? (matchCnt / p.pop_total) * 10000 : 0, 2)}件/万人)</span></div>
           </div>` : ''}
       </div>
@@ -1484,6 +1488,10 @@ class SakaiApp {
       this.renderInspector();
     });
 
+    document.getElementById('btn-goto-matcher')?.addEventListener('click', () => {
+      this.activateTab('matcher');
+    });
+
     document.getElementById('btn-builder-export').addEventListener('click', () => {
       const { headers, exportRows } = this.computeBuilderDataset();
       downloadCsv(`sakai_custom_stats_${this.aggUnit}.csv`, headers, exportRows);
@@ -1675,6 +1683,8 @@ class SakaiApp {
   }
 
   renderAnalytics() {
+    const notice = document.getElementById('builder-csv-notice');
+    if (notice) notice.hidden = this.batchResults.length > 0;
     const wardStats = this.computeWardStats();
     const grandPop = wardStats.reduce((s, w) => s + w.total, 0);
     const grand05 = wardStats.reduce((s, w) => s + w.a05, 0);
@@ -1780,7 +1790,7 @@ class SakaiApp {
       { label: '将来児童比率 (0-5歳÷6-11歳)', fn: (p) => p.age_6_11 > 0 ? `${fmtDec((p.age_0_5 / p.age_6_11) * 100)}%` : '—' },
       { label: '高齢化率（65歳以上）', fn: (p) => `${fmtDec(p.aging_rate)}%` },
       { label: '面積 / 人口密度', fn: (p) => `${fmtDec(p.area_km2, 2)}km² / ${fmtNum(Math.round(p.density))}人` },
-      { label: '突合データ件数', fn: (p) => `${fmtNum(this.batchCountsElem.get(p.name) || 0)}件` },
+      { label: '読込データ件数', fn: (p) => `${fmtNum(this.batchCountsElem.get(p.name) || 0)}件` },
     ];
 
     wrap.innerHTML = `
