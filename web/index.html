@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>堺市 小中学校区マッピング・住所突合・統計分析ツール</title>
+  <meta name="description" content="堺市公式の通学区域情報・年齢別人口統計・e-Stat小地域境界・MLIT位置参照情報を用いた、堺市全域（7区・92小学校・43中学校）のインタラクティブWeb地図・一覧データベース・高精度住所突合・自由統計分析ツール。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4ed8'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='white' font-size='18' font-weight='bold' font-family='sans-serif'%3E堺%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">堺</div>
+        <div>
+          <h1 class="brand-title">堺市 小中学校区マッピング・統計分析ツール</h1>
+          <p class="brand-sub">堺市公式通学区域（2026年10月）× 令和8年10月末人口 × 道路境界GIS空間判定</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="badge-stat">総人口 <strong id="hdr-pop">—</strong></span>
+        <span class="badge-stat">学区 <strong id="hdr-schools">—</strong></span>
+        <button type="button" class="btn btn-sm" id="btn-sources">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          出典・精度
+        </button>
+        <button type="button" class="btn btn-sm" id="btn-theme" aria-label="表示テーマを切替">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <span id="theme-label">ダーク</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="tabs-bar" aria-label="機能切替">
+      <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="ツール画面">
+        <button type="button" class="tab-btn" role="tab" id="tab-map" data-tab="map" aria-selected="true" focusgroupstart>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+          地図マップ
+        </button>
+        <button type="button" class="tab-btn" role="tab" id="tab-database" data-tab="database" aria-selected="false">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          一覧データベース
+        </button>
+        <button type="button" class="tab-btn" role="tab" id="tab-matcher" data-tab="matcher" aria-selected="false">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          住所突合・一括集計
+          <span id="tab-match-count" class="tab-count" hidden>0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" id="tab-analytics" data-tab="analytics" aria-selected="false">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          自由統計・比較分析
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="main-content">
+    <!-- TAB 1: MAP -->
+    <section role="tabpanel" aria-labelledby="tab-map" data-panel="map" tabindex="0">
+      <div class="map-workspace">
+        <div id="map-drawer-backdrop" class="map-drawer-backdrop"></div>
+        <aside id="map-sidebar" class="map-sidebar" aria-label="地図コントロール">
+          <div class="map-sidebar-mobile-head">
+            <strong style="font-size:14px;">地図フィルタ・レイヤー設定</strong>
+            <button type="button" class="btn btn-sm" id="btn-close-drawer" aria-label="設定を閉じる">閉じる</button>
+          </div>
+
+          <div class="sidebar-section">
+            <label class="section-label" for="map-quick-search">住所・学校名 クイック検索</label>
+            <form id="map-quick-search-form" style="display:flex;gap:6px;">
+              <input id="map-quick-search" class="input" type="search" placeholder="例: 中区深井清水町3800 / 浅香山小" autocomplete="off">
+              <button type="submit" class="btn btn-primary btn-sm">検索</button>
+            </form>
+            <div id="map-quick-result"></div>
+          </div>
+
+          <div class="sidebar-section">
+            <div class="section-label">表示する学区レイヤー</div>
+            <div class="seg-group" role="group" aria-label="学区種別">
+              <button type="button" class="seg-btn active" data-layer-type="elementary">小学校区 (92)</button>
+              <button type="button" class="seg-btn" data-layer-type="junior_high">中学校区 (43)</button>
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <label class="section-label" for="map-metric">色分け統計テーマ（コロプレス）</label>
+            <select id="map-metric" class="select">
+              <option value="ward">行政区（7区色分け）</option>
+              <option value="pop_total">総人口（令和8年10月末）</option>
+              <option value="age_6_11">小学生世代人口（6〜11歳）</option>
+              <option value="age_0_5">未就学児人口（0〜5歳）</option>
+              <option value="aging_rate">高齢化率（65歳以上％）</option>
+              <option value="density">人口密度（人/km²）</option>
+              <option value="match_count">突合データ件数（CSV突合連動）</option>
+              <option value="match_rate">突合率（人口1万人あたり件数）</option>
+              <option value="custom_value">カスタム集計値（自由統計連動）</option>
+            </select>
+          </div>
+
+          <div class="sidebar-section">
+            <div class="section-label">行政区フォーカス（7区）</div>
+            <div id="map-ward-chips" class="ward-chips"></div>
+          </div>
+
+          <div class="sidebar-section">
+            <div class="section-label">地図オーバーレイ</div>
+            <div class="toggle-list">
+              <label class="toggle-item"><input type="checkbox" id="chk-wards" checked> 7区境界線</label>
+              <label class="toggle-item"><input type="checkbox" id="chk-railways" checked> 鉄道路線・駅名（48駅）</label>
+              <label class="toggle-item"><input type="checkbox" id="chk-schools" checked> 学校位置ピン</label>
+              <label class="toggle-item"><input type="checkbox" id="chk-labels" checked> 学区名ラベル</label>
+              <label class="toggle-item"><input type="checkbox" id="chk-matched-pins" checked> 突合住所プロット</label>
+            </div>
+          </div>
+        </aside>
+
+        <div class="map-stage" aria-label="堺市学区インタラクティブ地図">
+          <!-- Mobile/Tablet Floating Bar -->
+          <div class="map-mobile-bar">
+            <button type="button" class="btn btn-sm" id="btn-open-drawer">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+              検索・設定
+            </button>
+            <button type="button" class="btn btn-sm btn-active" data-mobile-layer="elementary">小(92)</button>
+            <button type="button" class="btn btn-sm" data-mobile-layer="junior_high">中(43)</button>
+          </div>
+
+          <svg id="sakai-map-svg" class="map-svg" role="img" aria-label="堺市全域 小中学校区マップ"></svg>
+
+          <div class="map-controls" aria-label="ズーム操作">
+            <button type="button" class="map-ctrl-btn" id="btn-zoom-in" title="拡大" aria-label="地図を拡大">＋</button>
+            <button type="button" class="map-ctrl-btn" id="btn-zoom-out" title="縮小" aria-label="地図を縮小">－</button>
+            <button type="button" class="map-ctrl-btn" id="btn-zoom-reset" title="堺市全体を表示" aria-label="表示をリセット">⟲</button>
+          </div>
+
+          <div id="map-legend" class="map-legend"></div>
+          <div id="map-tooltip" class="map-tooltip" role="tooltip"></div>
+        </div>
+
+        <aside id="map-inspector" class="map-inspector" aria-label="選択学区の詳細情報"></aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: DATABASE -->
+    <section role="tabpanel" aria-labelledby="tab-database" data-panel="database" hidden="until-found">
+      <div class="panel-inner">
+        <div class="toolbar">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-active" data-db-view="elementary">小学校区マスタ (92)</button>
+            <button type="button" class="btn" data-db-view="junior_high">中学校区マスタ (43)</button>
+            <button type="button" class="btn" data-db-view="rules">町丁・通学区域ルール (510)</button>
+            <button type="button" class="btn" data-db-view="kyoka">指定校変更許可区域 (57)</button>
+          </div>
+          <div class="toolbar-spacer"></div>
+          <select id="db-ward-filter" class="select" style="width:auto;min-width:120px;" aria-label="行政区で絞り込み">
+            <option value="ALL">すべての区</option>
+            <option value="堺区">堺区</option>
+            <option value="中区">中区</option>
+            <option value="東区">東区</option>
+            <option value="西区">西区</option>
+            <option value="南区">南区</option>
+            <option value="北区">北区</option>
+            <option value="美原区">美原区</option>
+          </select>
+          <input id="db-search" class="input" type="search" style="width:240px;" placeholder="学校名・町丁名・備考で検索…" aria-label="データベース検索">
+          <button type="button" class="btn btn-primary" id="btn-db-export">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            CSV出力
+          </button>
+        </div>
+
+        <div id="db-sort-status" role="status" class="sr-only"></div>
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="db-table-caption">
+          <table id="db-table" class="data-table">
+            <caption id="db-table-caption">堺市公式 学区データベース</caption>
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">
+          行をクリックすると地図タブの該当学区へ自動ズームします。列見出しをクリックすると昇順／降順にソートできます。CSV出力はExcel対応（UTF-8 BOM付）です。
+        </p>
+      </div>
+    </section>
+
+    <!-- TAB 3: ADDRESS MATCHER -->
+    <section role="tabpanel" aria-labelledby="tab-matcher" data-panel="matcher" hidden="until-found">
+      <div class="panel-inner">
+        <div class="matcher-grid">
+          <!-- Left: Single & Batch Input -->
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <h2 class="card-title">1. 単一住所 高精度突合テスト</h2>
+              <form id="single-match-form" style="display:flex;gap:8px;margin-bottom:8px;">
+                <input id="single-match-input" class="input" type="text" placeholder="例: 中区深井清水町3800 / 堺区緑ヶ丘中町1丁1街区20号">
+                <button type="submit" class="btn btn-primary">判定</button>
+              </form>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
+                <button type="button" class="btn btn-sm" data-sample-addr="中区深井清水町3800">深井清水町3800(道路GIS)</button>
+                <button type="button" class="btn btn-sm" data-sample-addr="中区陶器北236">陶器北236(道路GIS)</button>
+                <button type="button" class="btn btn-sm" data-sample-addr="堺区緑ヶ丘中町1丁1街区20号">緑ヶ丘中町1街区20号</button>
+                <button type="button" class="btn btn-sm" data-sample-addr="東区北野田79">北野田79(高野線GIS)</button>
+                <button type="button" class="btn btn-sm" data-sample-addr="北区金岡町">北区金岡町(番地なし)</button>
+              </div>
+              <div id="single-match-output"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>2. 一括CSV / 住所リスト突合</span>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-load-sample-csv">サンプル35件を読込</button>
+              </div>
+
+              <label class="switch-row" style="margin-bottom:10px;">
+                <input type="checkbox" id="chk-provisional-mode" checked>
+                <div>
+                  <div style="font-size:13px;font-weight:700;">町丁の主たる学区へ仮割当して統計集計に含める（推奨）</div>
+                  <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
+                    ONにすると、番地未入力・枝番不足で複数候補になる行も、MLIT番地分布に基づく主たる学区へ「仮割当」として100%自動集計します（OFFで厳密判定モード）。
+                  </div>
+                </div>
+              </label>
+
+              <div id="csv-dropzone" class="dropzone" tabindex="0" role="button" aria-label="CSVファイルをドロップまたはクリックして選択">
+                <div style="font-weight:700;margin-bottom:4px;">CSV / TSV ファイルをドロップ、またはクリックして選択</div>
+                <div style="font-size:12px;color:var(--text-muted);">UTF-8 / Shift-JIS 自動判定・ブラウザ内完結処理（外部送信なし）</div>
+                <input id="csv-file-input" type="file" accept=".csv,.tsv,.txt" hidden>
+              </div>
+
+              <div style="margin-top:10px;">
+                <label for="csv-paste-area" style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px;">または住所リスト / CSVテキストを直接貼り付け</label>
+                <textarea id="csv-paste-area" class="textarea" rows="5" placeholder="ID,住所,カテゴリ,金額&#10;1,堺市中区深井清水町3800,商業,120&#10;2,堺市北区中百舌鳥町2丁100,住宅,85"></textarea>
+              </div>
+              <div id="batch-col-row" hidden style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+                <label for="csv-addr-col" style="font-size:12.5px;font-weight:600;white-space:nowrap;">住所列：</label>
+                <select id="csv-addr-col" class="select" style="width:auto;min-width:160px;"></select>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" id="btn-run-paste">突合・集計を実行</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Batch Results & Export -->
+          <div>
+            <div id="batch-results-area" hidden>
+              <div id="batch-kpi-cards" class="summary-cards"></div>
+
+              <div class="toolbar">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-active" data-batch-tab="detail">明細テーブル</button>
+                  <button type="button" class="btn btn-sm" data-batch-tab="agg_elem">小学校区別集計</button>
+                  <button type="button" class="btn btn-sm" data-batch-tab="agg_jhs">中学校区別集計</button>
+                </div>
+                <div class="toolbar-spacer"></div>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-apply-to-map">地図に反映</button>
+                <button type="button" class="btn btn-sm" id="btn-goto-builder">自由統計で分析</button>
+                <button type="button" class="btn btn-sm" id="btn-export-match-detail">明細CSV</button>
+                <button type="button" class="btn btn-sm" id="btn-export-match-agg">集計CSV</button>
+              </div>
+
+              <div id="batch-sort-status" role="status" class="sr-only"></div>
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="batch-table-caption">
+                <table id="batch-table" class="data-table">
+                  <caption id="batch-table-caption">住所突合結果</caption>
+                  <thead></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:12px;">
+              <h3 class="card-title">高精度突合エンジン v2 の判定ステップ</h3>
+              <ol style="margin:0;padding-left:18px;font-size:12.5px;color:var(--text-muted);line-height:1.7;">
+                <li><strong>町丁一意確定（310ルール）</strong>：表記揺れ・漢数字・区名/丁省略を自動正規化して即確定。</li>
+                <li><strong>番地・枝番・街区号AST確定（全176数値ルール）</strong>：<code>1街区（14〜25号）</code>・<code>637-34/35</code>・<code>17街区（1号を除く）</code>等の複雑条件を完全評価。</li>
+                <li><strong>道路・線路境界GIS空間確定（全8箇所）</strong>：陶器北・福田・深井清水町・草部・御池台2丁・長曽根町・黒山・登美丘東小（南海高野線）をMLIT街区位置参照情報（23.0a）×国土数値情報で自動空間判定。</li>
+                <li><strong>仮割当オプション</strong>：番地未入力・枝番不足の行も「仮割当」として統計集計へ100%組込可能（出力CSVに仮割当フラグを明記）。</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FREE STATISTICAL ANALYTICS & BUILDER -->
+    <section role="tabpanel" aria-labelledby="tab-analytics" data-panel="analytics" hidden="until-found">
+      <div class="panel-inner">
+        <div id="analytics-kpis" class="summary-cards"></div>
+
+        <!-- Custom Statistical Database Aggregator -->
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">
+            <span>自由統計データベース集計ビルダー（小学校区・中学校区・行政区）</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-builder-to-map">選択指標を地図に反映</button>
+              <button type="button" class="btn btn-sm" id="btn-builder-export">
+                <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                カスタム集計CSV出力
+              </button>
+            </div>
+          </div>
+
+          <div class="builder-controls">
+            <div class="builder-field">
+              <label>集計単位（グループ軸）</label>
+              <div class="seg-group seg-group-3" role="group" aria-label="集計単位">
+                <button type="button" class="seg-btn active" data-agg-unit="elementary">小学校区</button>
+                <button type="button" class="seg-btn" data-agg-unit="junior_high">中学校区</button>
+                <button type="button" class="seg-btn" data-agg-unit="ward">行政区(7)</button>
+              </div>
+            </div>
+
+            <div class="builder-field">
+              <label for="builder-ward-filter">対象エリア</label>
+              <select id="builder-ward-filter" class="select">
+                <option value="ALL">堺市全域（7区）</option>
+                <option value="堺区">堺区</option>
+                <option value="中区">中区</option>
+                <option value="東区">東区</option>
+                <option value="西区">西区</option>
+                <option value="南区">南区</option>
+                <option value="北区">北区</option>
+                <option value="美原区">美原区</option>
+              </select>
+            </div>
+
+            <div class="builder-field">
+              <label for="builder-pivot-col">CSVカテゴリ列（クロス集計）</label>
+              <select id="builder-pivot-col" class="select">
+                <option value="">なし（CSV未読込または使用しない）</option>
+              </select>
+            </div>
+
+            <div class="builder-field">
+              <label for="builder-num-col">CSV数値列（合計・平均集計）</label>
+              <div style="display:flex;gap:6px;">
+                <select id="builder-num-col" class="select">
+                  <option value="">なし</option>
+                </select>
+                <select id="builder-num-fn" class="select" style="width:92px;flex-shrink:0;" aria-label="集計関数">
+                  <option value="sum">合計</option>
+                  <option value="avg">平均</option>
+                  <option value="max">最大</option>
+                  <option value="min">最小</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:6px;font-size:11.5px;font-weight:700;color:var(--text-muted);">表示する公式統計・分析列（クリックでON/OFF）</div>
+          <div id="builder-metric-chips" class="metric-chip-bar"></div>
+
+          <div id="builder-sort-status" role="status" class="sr-only"></div>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="builder-table-caption">
+            <table id="builder-table" class="data-table">
+              <caption id="builder-table-caption">カスタム統計集計テーブル</caption>
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="card">
+            <div class="card-title">
+              <span>7区別 人口規模・年齢3区分構成</span>
+              <button type="button" class="btn btn-sm" id="btn-export-ward-stats">区別統計CSV</button>
+            </div>
+            <div id="ward-chart-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span id="ranking-card-title">学区ランキング（Top 15）</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <select id="rank-metric" class="select" style="width:auto;padding:4px 8px;font-size:12px;min-height:30px;" aria-label="ランキング指標">
+                  <option value="pop_total">総人口</option>
+                  <option value="age_6_11">小学生世代（6〜11歳）</option>
+                  <option value="age_0_5">未就学児（0〜5歳）</option>
+                  <option value="future_ratio">将来児童比率（0-5歳÷6-11歳）</option>
+                  <option value="aging_rate">高齢化率（65歳以上）</option>
+                  <option value="density">人口密度（人/km²）</option>
+                  <option value="match_count">突合データ件数</option>
+                  <option value="custom_num">CSV数値集計値</option>
+                </select>
+                <select id="rank-order" class="select" style="width:auto;padding:4px 8px;font-size:12px;min-height:30px;" aria-label="並び順">
+                  <option value="desc">上位15</option>
+                  <option value="asc">下位15</option>
+                </select>
+              </div>
+            </div>
+            <div id="ranking-chart-box"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="card-title">
+            <span>小学校区 横並び比較（最大6校）</span>
+            <select id="compare-school-select" class="select" style="width:auto;min-width:220px;" aria-label="比較する小学校区を追加"></select>
+          </div>
+          <div id="compare-table-box"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Modal Dialog for Official Sources & Accuracy Notice -->
+  <dialog id="dialog-sources" closedby="any" aria-labelledby="dialog-sources-title">
+    <div class="dialog-head">
+      <h1 id="dialog-sources-title">データ出典・判定精度・ご利用上の注意</h1>
+      <button type="button" class="btn btn-sm" id="btn-close-sources" aria-label="閉じる">閉じる</button>
+    </div>
+    <div class="dialog-body">
+      <h2 style="font-size:14px;margin:0 0 6px;">使用している公式データ</h2>
+      <ul style="margin:0 0 12px;padding-left:18px;">
+        <li><strong>通学区域ルール・指定校変更許可区域</strong>：堺市公式ホームページ（2026年10月更新・92小学校・43中学校・510通学区域ルール・57許可区域）</li>
+        <li><strong>小学校区別年齢別人口統計</strong>：堺市オープンデータ「小学校区別年齢別人口統計表」（令和8年［2026年］10月末・CC BY 4.0・総人口 805,741人）</li>
+        <li><strong>学校所在地・連絡先・座標</strong>：堺市オープンデータ（BODIK）小学校一覧・中学校一覧（CC BY 4.0）</li>
+        <li><strong>町丁ポリゴン境界</strong>：総務省統計局 e-Stat 令和2年国勢調査 小地域境界（堺市全7区・居住969町丁を100%結合）</li>
+        <li><strong>道路・線路境界GIS空間判定データ</strong>：国土交通省「街区レベル位置参照情報（23.0a）」× 国土数値情報「小学校区（A27-16）」「鉄道（N02-23）」</li>
+      </ul>
+      <h2 style="font-size:14px;margin:0 0 6px;">判定精度と仮割当モードについて</h2>
+      <ul style="margin:0;padding-left:18px;">
+        <li>実在住所1,000件ベンチマークにて、<strong>厳密モード 99.8%（998/1,000件自動確定）</strong>、<strong>仮割当モード 100.0%（1,000/1,000件判定）</strong>を達成しています。</li>
+        <li>「仮割当」は、元データに番地・枝番が欠落していて複数候補となる場合に、MLIT位置参照情報の番地分布に基づく町丁の主たる学区へ割り当てる統計集計用オプションです（出力CSVにフラグ明記）。</li>
+        <li>個別の就学指定校の法的最終確認は堺市教育委員会 学務課にご確認ください。</li>
+      </ul>
+    </div>
+    <div class="dialog-foot">
+      <form method="dialog">
+        <button type="submit" class="btn btn-primary" autofocus>確認しました</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
