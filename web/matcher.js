@@ -225,7 +225,13 @@ function evalClause(c, mainNum, subNum) {
   }
   if (c.kind === 'MAIN_TO_SUBS') {
     if (mainNum >= c.startMain && mainNum < c.endMain) return true;
-    if (mainNum === c.endMain) return subMatchesRanges(subNum, c.endSubs);
+    if (mainNum === c.endMain) {
+      // 「41から244-8・10・11」の最初の「-8」は 244-1〜8 の上限を意味する
+      const normalizedEndSubs = c.endSubs.map((rng, idx) =>
+        idx === 0 && rng[0] === rng[1] ? [1, rng[1]] : rng
+      );
+      return subMatchesRanges(subNum, normalizedEndSubs);
+    }
     return false;
   }
   if (c.kind === 'CROSS_MAIN_RANGE') {
@@ -239,11 +245,10 @@ function evalClause(c, mainNum, subNum) {
       return subMatchesRanges(subNum, c.startSubs);
     }
     if (mainNum === c.endMain) {
-      if (c.endSubs.length === 1 && c.endSubs[0][0] === c.endSubs[0][1]) {
-        if (subNum == null) return null;
-        return subNum <= c.endSubs[0][0];
-      }
-      return subMatchesRanges(subNum, c.endSubs);
+      const normalizedEndSubs = c.endSubs.map((rng, idx) =>
+        idx === 0 && rng[0] === rng[1] ? [1, rng[1]] : rng
+      );
+      return subMatchesRanges(subNum, normalizedEndSubs);
     }
     return false;
   }
