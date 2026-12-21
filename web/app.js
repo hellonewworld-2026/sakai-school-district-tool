@@ -1,89 +1,1861 @@
 import { SakaiAddressMatcher } from './matcher.js';
 
+// ============================================================================
+// Sakai City School District Mapping & Analytics Tool (v3)
+// ============================================================================
+
+const IDB_NAME = 'SakaiSchoolDistrictDB';
+const IDB_STORE = 'bundles';
+const IDB_KEY = 'sakai_app_bundle_v3';
+
 const WARDS = ['堺区', '中区', '東区', '西区', '南区', '北区', '美原区'];
-const WARD_COLORS = {
-  '堺区': '#3b82f6',
-  '中区': '#10b981',
-  '東区': '#f59e0b',
-  '西区': '#06b6d4',
-  '南区': '#8b5cf6',
-  '北区': '#ef4444',
-  '美原区': '#ec4899',
-};
 
-const SAMPLE_ADDRESSES_CSV = `ID,名称,住所,カテゴリ,スコア値
-S01,堺市役所,大阪府堺市堺区南瓦町3-1,行政,92
-S02,浅香山エリア拠点,堺市堺区浅香山町2-5-1,調査点,78
-S03,三宝エリア拠点,堺区神南辺町1丁1,調査点,64
-S04,緑ヶ丘中町エリア,堺区緑ヶ丘中町1丁1街区20号,住宅,85
-S05,三国丘駅周辺,堺区向陵中町2丁4-10,商業,95
-S06,深井駅周辺,中区深井沢町3290,商業,88
-S07,深井清水町 東側,中区深井清水町3800,商業,91
-S08,深井清水町 西側,中区深井清水町1070,住宅,74
-S09,陶器北エリア,中区陶器北236,調査点,68
-S10,福田エリア,中区福田700,住宅,72
-S11,深井北町 A街区,中区深井北町637-35,住宅,80
-S12,深井北町 B街区,中区深井北町637-34,住宅,77
-S13,北野田駅周辺,東区北野田79,商業,90
-S14,白鷺エリア A,東区白鷺町1丁5-2,住宅,83
-S15,白鷺エリア B,東区野尻町100,住宅,79
-S16,丈六エリア,東区丈六40,住宅,71
-S17,初芝エリア,東区日置荘西町2丁1-1,商業,84
-S18,鳳駅周辺,西区鳳東町1丁20,商業,93
-S19,鳳北町 北側,西区鳳北町9丁520,住宅,76
-S20,鳳北町 南側,西区鳳北町9丁100,住宅,82
-S21,浜寺公園エリア,西区浜寺公園町2丁,施設,89
-S22,草部 北部,西区草部1553,住宅,70
-S23,草部 南部,西区草部956,住宅,75
-S24,泉ケ丘エリア,南区茶山台1丁2-1,商業,94
-S25,栂・美木多エリア,南区原山台2丁2-1,商業,86
-S26,光明池エリア,南区新檜尾台2丁1-1,商業,88
-S27,高倉台エリア,南区高倉台3丁5-1,住宅,73
-S28,晴美台エリア,南区晴美台2丁1-1,住宅,69
-S29,中百舌鳥駅周辺,北区中百舌鳥町2丁100,商業,97
-S30,新金岡 2街区,北区新金岡町1丁2街区,住宅,81
-S31,新金岡 4街区,北区新金岡町1丁4街区,住宅,84
-S32,金岡町（番地未記載）,北区金岡町,調査点,60
-S33,長曽根町エリア,北区長曽根町1935,住宅,87
-S34,美原区役所付近,美原区黒山706,行政,78
-S35,美原区南余部,美原区南余部100,住宅,66`;
-
+// Metric definitions (No presets — all freely selectable)
 const BUILDER_METRICS = [
-  { key: 'pop_total', label: '総人口', fmt: 'int', defaultOn: true },
-  { key: 'age_0_5', label: '0-5歳', fmt: 'int', defaultOn: false },
-  { key: 'age_6_11', label: '6-11歳', fmt: 'int', defaultOn: true },
-  { key: 'age_12_14', label: '12-14歳', fmt: 'int', defaultOn: false },
-  { key: 'age_15_64', label: '15-64歳', fmt: 'int', defaultOn: false },
-  { key: 'age_65_plus', label: '65歳以上', fmt: 'int', defaultOn: false },
-  { key: 'aging_rate', label: '高齢化率%', fmt: 'pct', defaultOn: true },
-  { key: 'child_rate', label: '年少率%', fmt: 'pct', defaultOn: false },
-  { key: 'future_ratio', label: '将来児童比%', fmt: 'pct', defaultOn: true },
-  { key: 'area_km2', label: '面積km²', fmt: 'dec2', defaultOn: false },
-  { key: 'density', label: '人口密度', fmt: 'int', defaultOn: false },
-  { key: 'match_count', label: '読込データ件数', fmt: 'int', defaultOn: true },
-  { key: 'match_rate', label: '人口1万人あたり', fmt: 'dec2', defaultOn: true },
+  // 基本・人口・面積
+  { key: 'pop_total', label: '総人口', unit: '人', group: '人口・年齢', format: 'int' },
+  {
+    key: 'pop_0_14',
+    label: '年少人口 (0-14歳)',
+    unit: '人',
+    group: '人口・年齢',
+    format: 'int',
+    calc: (p) => (Number(p.age_0_5) || 0) + (Number(p.age_6_11) || 0) + (Number(p.age_12_14) || 0),
+    formula: '0-5歳人口 + 6-11歳人口 + 12-14歳人口',
+    desc: '15歳未満の年少人口の合計です。'
+  },
+  { key: 'age_0_5', label: '乳幼児 (0-5歳)', unit: '人', group: '人口・年齢', format: 'int' },
+  { key: 'age_6_11', label: '小学生年代 (6-11歳)', unit: '人', group: '人口・年齢', format: 'int' },
+  { key: 'age_12_14', label: '中学生年代 (12-14歳)', unit: '人', group: '人口・年齢', format: 'int' },
+  { key: 'age_15_64', label: '生産年齢人口 (15-64歳)', unit: '人', group: '人口・年齢', format: 'int' },
+  { key: 'age_65_plus', label: '老年人口 (65歳以上)', unit: '人', group: '人口・年齢', format: 'int' },
+  { key: 'area_km2', label: '面積', unit: 'km²', group: '人口・年齢', format: 'dec2' },
+  {
+    key: 'density',
+    label: '人口密度',
+    unit: '人/km²',
+    group: '人口・年齢',
+    format: 'dec1',
+    numKey: 'pop_total',
+    denKey: 'area_km2',
+    scale: 1,
+    formula: '総人口 ÷ 面積 (km²)',
+    desc: '1平方キロメートルあたりの居住人口です。'
+  },
+  {
+    key: 'aging_rate',
+    label: '高齢化率',
+    unit: '%',
+    group: '人口・年齢',
+    format: 'dec1',
+    numKey: 'age_65_plus',
+    denKey: 'pop_total',
+    scale: 100,
+    formula: '(65歳以上人口 ÷ 総人口) × 100',
+    desc: '総人口に占める65歳以上の割合です。'
+  },
+  {
+    key: 'child_rate',
+    label: '年少人口割合',
+    unit: '%',
+    group: '人口・年齢',
+    format: 'dec1',
+    numKey: 'pop_0_14',
+    denKey: 'pop_total',
+    scale: 100,
+    formula: '(0-14歳人口 ÷ 総人口) × 100',
+    desc: '総人口に占める15歳未満の割合です。'
+  },
+  {
+    key: 'future_ratio',
+    label: '将来児童比 (0-5歳/6-11歳)',
+    unit: '倍',
+    group: '人口・年齢',
+    format: 'dec2',
+    numKey: 'age_0_5',
+    denKey: 'age_6_11',
+    scale: 1,
+    formula: '0-5歳人口 ÷ 6-11歳人口',
+    desc: '現在の小学生年代(6-11歳)に対する就学前乳幼児(0-5歳)の比率です。1.0を超えると今後の児童数増加傾向を示します。'
+  },
+
+  // 国勢調査（世帯・住居・暮らし）
+  { key: 'households', label: '一般世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'single_hh', label: '単独世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  {
+    key: 'single_hh_rate',
+    label: '単独世帯割合',
+    unit: '%',
+    group: '国勢調査（世帯・住居・暮らし）',
+    format: 'dec1',
+    numKey: 'single_hh',
+    denKey: 'households',
+    scale: 100,
+    formula: '(単独世帯数 ÷ 一般世帯数) × 100',
+    desc: '一般世帯に占める一人暮らし世帯の割合です。'
+  },
+  { key: 'child_hh_u6', label: '6歳未満世帯員のいる世帯', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'child_hh_u18', label: '18歳未満世帯員のいる世帯', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'elderly_single_hh', label: '高齢単身世帯 (65歳以上)', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'owned_homes', label: '持ち家世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  {
+    key: 'owned_rate',
+    label: '持ち家率',
+    unit: '%',
+    group: '国勢調査（世帯・住居・暮らし）',
+    format: 'dec1',
+    numKey: 'owned_homes',
+    denKey: 'households',
+    scale: 100,
+    formula: '(持ち家世帯数 ÷ 一般世帯数) × 100',
+    desc: '一般世帯に占める持ち家居住世帯の割合です。'
+  },
+  { key: 'rented_homes', label: '借家世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'detached_homes', label: '一戸建世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'apartment_homes', label: '共同住宅世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  {
+    key: 'apartment_rate',
+    label: '共同住宅率',
+    unit: '%',
+    group: '国勢調査（世帯・住居・暮らし）',
+    format: 'dec1',
+    numKey: 'apartment_homes',
+    denKey: 'households',
+    scale: 100,
+    formula: '(共同住宅世帯数 ÷ 一般世帯数) × 100',
+    desc: 'マンション・アパート等の共同住宅に住む世帯の割合です。'
+  },
+  { key: 'labor_force', label: '労働力人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'commute_rail', label: '鉄道・電車通勤通学者', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  {
+    key: 'rail_commute_rate',
+    label: '鉄道通勤通学率',
+    unit: '%',
+    group: '国勢調査（世帯・住居・暮らし）',
+    format: 'dec1',
+    numKey: 'commute_rail',
+    denKey: 'labor_force',
+    scale: 100,
+    formula: '(鉄道通勤通学者 ÷ 労働力人口) × 100',
+    desc: '労働力人口に対する鉄道・電車利用の通勤通学者比率です。'
+  },
+  { key: 'commute_car', label: '自家用車通勤通学者', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'res_under_5y', label: '居住期間5年未満人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  {
+    key: 'res_under5_rate',
+    label: '転入・居住5年未満率',
+    unit: '%',
+    group: '国勢調査（世帯・住居・暮らし）',
+    format: 'dec1',
+    numKey: 'res_under_5y',
+    denKey: 'pop_total',
+    scale: 100,
+    formula: '(居住期間5年未満人口 ÷ 総人口) × 100',
+    desc: '総人口に占める最近5年以内の転居・居住者の割合です。'
+  },
+  { key: 'res_20y_plus', label: '居住期間20年以上人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+
+  // 医療・介護（sakai-medical-map + BODIK）
+  { key: 'med_total', label: '医科医療機関数 (病院+診療所)', unit: '施設', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+  { key: 'med_hospitals', label: '病院数', unit: '施設', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+  { key: 'med_clinics', label: '医科診療所数', unit: '施設', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+  { key: 'med_beds', label: '病床数合計', unit: '床', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+  { key: 'dental_count', label: '歯科診療所数', unit: '施設', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+  { key: 'pharmacy_count', label: '薬局数', unit: '施設', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+  { key: 'visiting_nurse_count', label: '訪問看護ステーション数', unit: '施設', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+  { key: 'kaigo_count', label: '介護事業所数', unit: '施設', group: '医療・介護（医科/歯科/薬局/訪看）', format: 'int' },
+
+  // 子育て・防災・公園
+  { key: 'childcare_count', label: '保育・認定こども園・幼稚園数', unit: '施設', group: '子育て・防災・公園', format: 'int' },
+  { key: 'shelter_count', label: '指定避難所数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
+  { key: 'aed_count', label: 'AED設置施設数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
+  { key: 'park_count', label: '公園数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
+  { key: 'park_area_ha', label: '公園面積', unit: 'ha', group: '子育て・防災・公園', format: 'dec2' },
+
+  // 取り込みデータ（動的集計）
+  { key: 'csv_count', label: '取り込みデータ件数', unit: '件', group: '取り込みデータ（CSV/Excel）', format: 'int', requiresBatch: true },
+  {
+    key: 'match_rate',
+    label: '取り込みデータ構成比',
+    unit: '%',
+    group: '取り込みデータ（CSV/Excel）',
+    format: 'dec1',
+    requiresBatch: true,
+    formula: '(当該校区の取り込み件数 ÷ 取り込み総件数) × 100',
+    desc: '取り込んだ住所データのうち、各校区が占める割合です。'
+  }
 ];
 
-const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
-const fmtNum = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('ja-JP'));
-const fmtDec = (n, d = 1) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const SAMPLE_DATA_ROWS = [
+  ['施設名', '区分', '種別', '住所', '定員・数値'],
+  ['堺市立総合医療センター', '医療', '病院', '堺市西区家原寺町1丁1番1号', '487'],
+  ['ベルランド総合病院', '医療', '病院', '堺市中区東山500番地3', '477'],
+  ['大阪労災病院', '医療', '病院', '堺市北区長曽根町1179番地3', '678'],
+  ['近畿中央呼吸器センター', '医療', '病院', '堺市北区長曽根町1180番地', '355'],
+  ['馬場記念病院', '医療', '病院', '堺市西区浜寺船尾町東4丁244番地', '275'],
+  ['清恵会病院', '医療', '病院', '堺市堺区南安井町1丁1番1号', '310'],
+  ['耳原総合病院', '医療', '病院', '堺市堺区協和町4丁465番地', '386'],
+  ['浅香山病院', '医療', '病院', '堺市堺区今池町3丁3番16号', '634'],
+  ['堺咲花病院', '医療', '病院', '堺市中区深井清水町3800', '180'],
+  ['林医院', '医療', '診療所', '堺市中区八田寺町２４４－５', '19'],
+  ['堺市役所', '行政', '庁舎', '堺市堺区南瓦町3番1号', '1'],
+  ['堺区役所', '行政', '区役所', '堺市堺区南瓦町3番1号', '1'],
+  ['中区役所', '行政', '区役所', '堺市中区深井沢町2470番地7', '1'],
+  ['東区役所', '行政', '区役所', '堺市東区日置荘原寺町195番地1', '1'],
+  ['西区役所', '行政', '区役所', '堺市西区鳳東町6丁600番地', '1'],
+  ['南区役所', '行政', '区役所', '堺市南区桃山台1丁1番1号', '1'],
+  ['北区役所', '行政', '区役所', '堺市北区新金岡町5丁1番4号', '1'],
+  ['美原区役所', '行政', '区役所', '堺市美原区黒山167番地1', '1'],
+  ['大浜公園', '公園', '総合公園', '堺市堺区大浜北町4丁3番50号', '1'],
+  ['浜寺公園', '公園', '府営公園', '堺市西区浜寺公園町', '1'],
+  ['大仙公園', '公園', '総合公園', '堺市堺区百舌鳥夕雲町2丁204', '1'],
+  ['荒山公園', '公園', '総合公園', '堺市南区宮山台2丁3番1号', '1'],
+  ['白鷺公園', '公園', '近隣公園', '堺市東区白鷺町1丁', '1'],
+  ['金岡公園', '公園', '総合公園', '堺市北区長曽根町1179-18', '1'],
+  ['黒姫山古墳', '文化', '史跡', '堺市美原区黒山', '1'],
+  ['堺市立東文化会館', '文化', 'ホール', '堺市東区北野田1084-136', '427'],
+  ['堺市立西文化会館', '文化', 'ホール', '堺市西区鳳東町6丁600', '512'],
+  ['堺市立美原文化会館', '文化', 'ホール', '堺市美原区黒山167-1', '503'],
+  ['ビッグバン', '子育て', '児童館', '堺市南区茶山台1丁9番1号', '1'],
+  ['ハーベストの丘', '公園', '農業公園', '堺市南区鉢ヶ峯寺2405-1', '1'],
+  ['イオンモール堺北花田', '商業', 'モール', '堺市北区東浅香山町4丁1-12', '1'],
+  ['イオンモール堺鉄砲町', '商業', 'モール', '堺市堺区鉄砲町1', '1'],
+  ['アリオ鳳', '商業', 'モール', '堺市西区鳳南町3丁199-12', '1'],
+  ['ららぽーと堺', '商業', 'モール', '堺市美原区黒山22-1', '1'],
+  ['泉北高速鉄道泉ヶ丘駅', '交通', '駅', '堺市南区竹城台1丁1-1', '1']
+];
 
-function escHtml(s) {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+const state = {
+  bundle: null,
+  matcher: null,
+  activeTab: 'map',
+  layerType: 'elementary', // 'elementary' | 'junior_high'
+  mapMetric: 'pop_total',
+  mapWardFocus: 'ALL',
+  selectedId: null,
+  viewBox: { x: 0, y: 0, w: 1000, h: 1000 },
+  baseBox: { x: 0, y: 0, w: 1000, h: 1000 },
+  proj: null,
+  // Tab 2 DB
+  dbView: 'elementary',
+  dbSortCol: 'pop_total',
+  dbSortDir: 'desc',
+  // Tab 3 Format Wizard & Batch
+  rawWorkbook: null,
+  rawMatrix: [],
+  headerRowIdx: 0,
+  headers: [],
+  dataRows: [],
+  addrColIdx: 0,
+  catColIdxs: [],
+  numColConfigs: [],
+  batchResults: [],
+  batchTab: 'detail',
+  // Tab 4 Free Builder
+  aggUnit: 'elementary', // 'elementary' | 'junior_high' | 'ward'
+  builderWard: 'ALL',
+  selectedMetrics: ['pop_total', 'aging_rate', 'child_rate', 'households', 'med_total', 'dental_count'],
+  customMetrics: [],
+  builderSortCol: 'pop_total',
+  builderSortDir: 'desc',
+  compareIds: []
+};
+
+// ============================================================================
+// Utilities
+// ============================================================================
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function fmtNum(val, format = 'int') {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
+  const n = Number(val);
+  if (format === 'int') return Math.round(n).toLocaleString('ja-JP');
+  if (format === 'dec1') return n.toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (format === 'dec2') return n.toLocaleString('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return n.toLocaleString('ja-JP');
 }
 
-function downloadCsv(filename, headers, rows) {
-  const escapeCell = (v) => {
-    const s = String(v ?? '');
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+function getAllMetricDefs() {
+  const dynamicCats = [];
+  const dynamicNums = [];
+
+  if (state.batchResults.length > 0) {
+    state.catColIdxs.forEach((cIdx) => {
+      const colName = state.headers[cIdx] || `列${cIdx + 1}`;
+      const vals = new Set();
+      state.batchResults.forEach((r) => {
+        vals.add(String(r.rawRow?.[cIdx] ?? '').trim() || '(空欄)');
+      });
+      Array.from(vals).slice(0, 30).forEach((v) => {
+        dynamicCats.push({
+          key: `cat_${cIdx}_${v}`,
+          label: `[${colName}] ${v}`,
+          unit: '件',
+          group: `区分集計: ${colName}`,
+          format: 'int',
+          isDynamicCat: true,
+          colIdx: cIdx,
+          catVal: v
+        });
+      });
+    });
+
+    state.numColConfigs.forEach((cfg) => {
+      const colName = state.headers[cfg.idx] || `列${cfg.idx + 1}`;
+      const aggLabel = { sum: '合計', avg: '平均', count: '有効件数', max: '最大', min: '最小' }[cfg.agg] || cfg.agg;
+      dynamicNums.push({
+        key: `num_${cfg.idx}_${cfg.agg}`,
+        label: `[${colName}] (${aggLabel})`,
+        unit: '',
+        group: '数値項目集計（CSV/Excel）',
+        format: cfg.agg === 'avg' ? 'dec1' : 'int',
+        isDynamicNum: true,
+        colIdx: cfg.idx,
+        agg: cfg.agg
+      });
+    });
+  }
+
+  return [...BUILDER_METRICS, ...dynamicCats, ...dynamicNums, ...state.customMetrics];
+}
+
+// ============================================================================
+// IndexedDB for Offline Database Storage
+// ============================================================================
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('IndexedDB not supported'));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGetBundle() {
+  try {
+    const db = await openIDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function idbSetBundle(bundle) {
+  try {
+    const db = await openIDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const req = tx.objectStore(IDB_STORE).put(bundle, IDB_KEY);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {
+    console.warn('IDB save failed:', e);
+  }
+}
+
+async function idbClearBundle() {
+  try {
+    const db = await openIDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const req = tx.objectStore(IDB_STORE).delete(IDB_KEY);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {
+    console.warn('IDB clear failed:', e);
+  }
+}
+
+// ============================================================================
+// Bootstrap & Offline Gate
+// ============================================================================
+async function bootstrap() {
+  bindEvents();
+
+  let bundle = null;
+  if (window.__SAKAI_BUNDLE__) {
+    bundle = window.__SAKAI_BUNDLE__;
+  } else {
+    for (const url of ['./data/sakai_app_bundle.json', '../data/sakai_app_bundle.json']) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          bundle = await res.json();
+          break;
+        }
+      } catch {
+        // Offline file:// mode ignores fetch errors
+      }
+    }
+  }
+
+  if (!bundle) {
+    bundle = await idbGetBundle();
+  }
+
+  if (bundle) {
+    await initWithBundle(bundle);
+  } else {
+    showOfflineGate(true);
+  }
+}
+
+function showOfflineGate(show) {
+  const gate = $('offline-gate');
+  if (!gate) return;
+  gate.hidden = !show;
+  gate.style.display = show ? 'flex' : 'none';
+}
+
+async function handleDbFileUpload(file, remember = true) {
+  const errEl = $('offline-db-error');
+  if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!parsed || !Array.isArray(parsed.elementary) || !Array.isArray(parsed.junior_high)) {
+      throw new Error('堺市校区データベースJSONの形式が正しくありません。');
+    }
+    if (remember) await idbSetBundle(parsed);
+    await initWithBundle(parsed);
+    showOfflineGate(false);
+    $('dialog-offline')?.close();
+  } catch (err) {
+    if (errEl) {
+      errEl.hidden = false;
+      errEl.textContent = err.message || 'JSONの読み込みに失敗しました。';
+    } else {
+      alert(err.message || 'JSONの読み込みに失敗しました。');
+    }
+  }
+}
+
+async function initWithBundle(bundle) {
+  state.bundle = bundle;
+  state.matcher = new SakaiAddressMatcher(bundle);
+  showOfflineGate(false);
+
+  // Header KPIs
+  const totalPop = (bundle.elementary || []).reduce((s, f) => s + (Number(f.properties?.pop_total) || 0), 0);
+  if ($('hdr-pop')) $('hdr-pop').textContent = `${totalPop.toLocaleString('ja-JP')}人`;
+  if ($('hdr-schools')) $('hdr-schools').textContent = `小${bundle.elementary?.length || 0} / 中${bundle.junior_high?.length || 0}`;
+
+  setupProjection();
+  renderWardChips();
+  populateSelectOptions();
+  renderMap();
+  renderDatabaseTable();
+  renderAnalyticsAll();
+}
+
+// ============================================================================
+// Event Binding
+// ============================================================================
+function bindEvents() {
+  // Tabs
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Theme toggle
+  $('btn-theme')?.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    if ($('theme-label')) $('theme-label').textContent = next === 'dark' ? 'ライト' : 'ダーク';
+  });
+
+  // Modals
+  $('btn-help')?.addEventListener('click', () => $('dialog-help')?.showModal());
+  $('btn-close-help')?.addEventListener('click', () => $('dialog-help')?.close());
+  $('btn-sources')?.addEventListener('click', () => $('dialog-sources')?.showModal());
+  $('btn-close-sources')?.addEventListener('click', () => $('dialog-sources')?.close());
+  $('btn-offline-menu')?.addEventListener('click', () => $('dialog-offline')?.showModal());
+  $('btn-close-offline')?.addEventListener('click', () => $('dialog-offline')?.close());
+  $('btn-close-formula')?.addEventListener('click', () => $('dialog-formula')?.close());
+
+  $('btn-dl-db-json')?.addEventListener('click', downloadFormattedDatabase);
+  $('modal-db-file-input')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (f) handleDbFileUpload(f, true);
+  });
+  $('btn-clear-cached-db')?.addEventListener('click', async () => {
+    await idbClearBundle();
+    alert('ブラウザ内に保存されたオフラインデータベースを削除しました。');
+  });
+
+  // Offline Gate
+  const gateDrop = $('offline-db-dropzone');
+  const gateInput = $('offline-db-input');
+  if (gateDrop && gateInput) {
+    gateDrop.addEventListener('click', () => gateInput.click());
+    gateDrop.addEventListener('dragover', (e) => { e.preventDefault(); gateDrop.classList.add('dragover'); });
+    gateDrop.addEventListener('dragleave', () => gateDrop.classList.remove('dragover'));
+    gateDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      gateDrop.classList.remove('dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleDbFileUpload(f, $('chk-remember-db')?.checked !== false);
+    });
+    gateInput.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) handleDbFileUpload(f, $('chk-remember-db')?.checked !== false);
+    });
+  }
+
+  // Mobile Drawer
+  $('btn-open-drawer')?.addEventListener('click', () => {
+    $('map-sidebar')?.classList.add('open');
+    $('map-drawer-backdrop')?.classList.add('open');
+  });
+  const closeDrawer = () => {
+    $('map-sidebar')?.classList.remove('open');
+    $('map-drawer-backdrop')?.classList.remove('open');
   };
-  const lines = [headers.map(escapeCell).join(',')];
-  for (const r of rows) lines.push(r.map(escapeCell).join(','));
-  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  $('btn-close-drawer')?.addEventListener('click', closeDrawer);
+  $('map-drawer-backdrop')?.addEventListener('click', closeDrawer);
+
+  // Map Quick Search
+  $('map-quick-search-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    runMapQuickSearch();
+  });
+
+  // Layer Switch (Desktop + Mobile)
+  const setLayerType = (type) => {
+    state.layerType = type;
+    state.selectedId = null;
+    document.querySelectorAll('[data-layer-type]').forEach((b) => b.classList.toggle('active', b.dataset.layerType === type));
+    document.querySelectorAll('[data-mobile-layer]').forEach((b) => b.classList.toggle('btn-active', b.dataset.mobileLayer === type));
+    renderMap();
+  };
+  document.querySelectorAll('[data-layer-type]').forEach((b) => b.addEventListener('click', () => setLayerType(b.dataset.layerType)));
+  document.querySelectorAll('[data-mobile-layer]').forEach((b) => b.addEventListener('click', () => setLayerType(b.dataset.mobileLayer)));
+
+  $('map-metric')?.addEventListener('change', (e) => {
+    state.mapMetric = e.target.value;
+    renderMap();
+  });
+  ['chk-wards', 'chk-railways', 'chk-schools', 'chk-labels', 'chk-matched-pins'].forEach((id) => {
+    $(id)?.addEventListener('change', renderMap);
+  });
+
+  // SVG Zoom & Pan
+  $('btn-zoom-in')?.addEventListener('click', () => zoomMap(0.75));
+  $('btn-zoom-out')?.addEventListener('click', () => zoomMap(1.33));
+  $('btn-zoom-reset')?.addEventListener('click', resetZoom);
+  setupSvgPanZoom();
+
+  // Tab 2: Database
+  document.querySelectorAll('[data-db-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.dbView = btn.dataset.dbView;
+      document.querySelectorAll('[data-db-view]').forEach((b) => b.classList.toggle('btn-active', b.dataset.dbView === state.dbView));
+      renderDatabaseTable();
+    });
+  });
+  $('db-ward-filter')?.addEventListener('change', renderDatabaseTable);
+  $('db-search')?.addEventListener('input', renderDatabaseTable);
+  $('btn-db-export')?.addEventListener('click', exportDatabaseCsv);
+
+  // Tab 3: Format Wizard & Batch Matcher
+  $('btn-load-sample-csv')?.addEventListener('click', () => {
+    setRawMatrix(SAMPLE_DATA_ROWS.map((r) => [...r]), null);
+  });
+  const dropZone = $('csv-dropzone');
+  const fileInput = $('csv-file-input');
+  if (dropZone && fileInput) {
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) loadUploadedFile(f);
+    });
+    fileInput.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) loadUploadedFile(f);
+    });
+  }
+  $('btn-parse-paste')?.addEventListener('click', () => {
+    const txt = $('csv-paste-area')?.value || '';
+    if (!txt.trim()) return alert('テキストエリアにデータを貼り付けてください。');
+    setRawMatrix(parseDelimitedToMatrix(txt), null);
+  });
+  $('xlsx-sheet-sel')?.addEventListener('change', (e) => {
+    if (!state.rawWorkbook || !window.XLSX) return;
+    const sheetName = e.target.value;
+    const ws = state.rawWorkbook.Sheets[sheetName];
+    const matrix = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    setRawMatrix(matrix, state.rawWorkbook, sheetName);
+  });
+  $('format-header-row')?.addEventListener('change', (e) => {
+    state.headerRowIdx = parseInt(e.target.value, 10) || 0;
+    refreshFormatWizardColumns();
+  });
+  $('csv-addr-col')?.addEventListener('change', (e) => {
+    state.addrColIdx = parseInt(e.target.value, 10) || 0;
+  });
+  $('btn-run-match')?.addEventListener('click', runBatchMatch);
+  document.querySelectorAll('[data-batch-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.batchTab = btn.dataset.batchTab;
+      document.querySelectorAll('[data-batch-tab]').forEach((b) => b.classList.toggle('btn-active', b.dataset.batchTab === state.batchTab));
+      renderBatchTable();
+    });
+  });
+  $('btn-apply-to-map')?.addEventListener('click', () => {
+    state.mapMetric = 'csv_count';
+    if ($('map-metric')) $('map-metric').value = 'csv_count';
+    switchTab('map');
+    renderMap();
+  });
+  $('btn-goto-builder')?.addEventListener('click', () => switchTab('analytics'));
+  $('btn-export-match-detail')?.addEventListener('click', exportBatchDetailCsv);
+  $('btn-export-match-agg')?.addEventListener('click', exportBatchAggCsv);
+
+  // Tab 4: Analytics & Builder
+  $('btn-goto-matcher')?.addEventListener('click', () => switchTab('matcher'));
+  document.querySelectorAll('[data-agg-unit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.aggUnit = btn.dataset.aggUnit;
+      document.querySelectorAll('[data-agg-unit]').forEach((b) => b.classList.toggle('active', b.dataset.aggUnit === state.aggUnit));
+      renderAnalyticsAll();
+    });
+  });
+  $('builder-ward-filter')?.addEventListener('change', (e) => {
+    state.builderWard = e.target.value;
+    renderAnalyticsAll();
+  });
+  $('btn-add-custom-metric')?.addEventListener('click', addCustomMetric);
+  $('btn-clear-metrics')?.addEventListener('click', () => {
+    state.selectedMetrics = ['pop_total', 'aging_rate'];
+    renderBuilderChips();
+    renderBuilderTable();
+  });
+  $('btn-builder-to-map')?.addEventListener('click', () => {
+    const sel = $('builder-map-col-sel')?.value;
+    if (sel) {
+      state.mapMetric = sel;
+      if ($('map-metric')) $('map-metric').value = sel;
+    }
+    if (state.aggUnit === 'elementary' || state.aggUnit === 'junior_high') {
+      setLayerType(state.aggUnit);
+    }
+    switchTab('map');
+    renderMap();
+  });
+  $('btn-builder-export')?.addEventListener('click', exportBuilderCsv);
+  $('btn-export-ward-stats')?.addEventListener('click', exportWardStatsCsv);
+  $('rank-metric')?.addEventListener('change', renderRankings);
+  $('rank-order')?.addEventListener('change', renderRankings);
+  $('compare-school-select')?.addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (id && !state.compareIds.includes(id)) {
+      if (state.compareIds.length >= 6) state.compareIds.shift();
+      state.compareIds.push(id);
+      renderCompareTable();
+    }
+    e.target.value = '';
+  });
+}
+
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  document.querySelectorAll('[data-tab]').forEach((b) => {
+    const active = b.dataset.tab === tabName;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-panel]').forEach((p) => {
+    const active = p.dataset.panel === tabName;
+    if (active) p.removeAttribute('hidden');
+    else p.setAttribute('hidden', 'until-found');
+  });
+}
+
+// ============================================================================
+// Download Formatted DB
+// ============================================================================
+function downloadFormattedDatabase() {
+  if (!state.bundle) return alert('データベースがまだ読み込まれていません。');
+  downloadText(JSON.stringify(state.bundle), 'sakai_school_district_db.json', 'application/json');
+}
+
+// ============================================================================
+// SVG Projection & Interactive Map
+// ============================================================================
+function setupProjection() {
+  const b = state.bundle?.meta?.bounds || [135.40, 34.42, 135.59, 34.61];
+  const [minLng, minLat, maxLng, maxLat] = b;
+  const pad = 0.008;
+  const lng0 = minLng - pad;
+  const lng1 = maxLng + pad;
+  const lat0 = minLat - pad;
+  const lat1 = maxLat + pad;
+  const cosLat = Math.cos(((lat0 + lat1) / 2) * Math.PI / 180);
+  const wDeg = (lng1 - lng0) * cosLat;
+  const hDeg = (lat1 - lat0);
+  const W = 1000;
+  const H = Math.round((hDeg / wDeg) * W);
+
+  state.proj = (lng, lat) => [
+    ((lng - lng0) * cosLat / wDeg) * W,
+    ((lat1 - lat) / hDeg) * H
+  ];
+  state.baseBox = { x: 0, y: 0, w: W, h: H };
+  state.viewBox = { x: 0, y: 0, w: W, h: H };
+}
+
+function zoomMap(factor) {
+  const vb = state.viewBox;
+  const nw = vb.w * factor;
+  const nh = vb.h * factor;
+  vb.x += (vb.w - nw) / 2;
+  vb.y += (vb.h - nh) / 2;
+  vb.w = nw;
+  vb.h = nh;
+  applyViewBox();
+}
+
+function resetZoom() {
+  state.viewBox = { ...state.baseBox };
+  applyViewBox();
+}
+
+function applyViewBox() {
+  const svg = $('sakai-map-svg');
+  if (!svg) return;
+  const { x, y, w, h } = state.viewBox;
+  svg.setAttribute('viewBox', `${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
+}
+
+function setupSvgPanZoom() {
+  const svg = $('sakai-map-svg');
+  if (!svg) return;
+  let dragging = false;
+  let startX = 0, startY = 0;
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('[data-dist-id]')) return;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dx = ((e.clientX - startX) / rect.width) * state.viewBox.w;
+    const dy = ((e.clientY - startY) / rect.height) * state.viewBox.h;
+    state.viewBox.x -= dx;
+    state.viewBox.y -= dy;
+    startX = e.clientX;
+    startY = e.clientY;
+    applyViewBox();
+  });
+  svg.addEventListener('pointerup', () => { dragging = false; });
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoomMap(e.deltaY > 0 ? 1.15 : 0.87);
+  }, { passive: false });
+}
+
+function geomToSvgPath(geometry) {
+  if (!geometry || !state.proj) return '';
+  const ringToD = (ring) => ring.map((pt, i) => {
+    const [x, y] = state.proj(pt[0], pt[1]);
+    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join('') + 'Z';
+
+  if (geometry.type === 'Polygon') {
+    return geometry.coordinates.map(ringToD).join(' ');
+  }
+  if (geometry.type === 'MultiPolygon') {
+    return geometry.coordinates.map((poly) => poly.map(ringToD).join(' ')).join(' ');
+  }
+  return '';
+}
+
+function getColorScale(val, min, max) {
+  if (val === null || val === undefined || Number.isNaN(val)) return '#e2e8f0';
+  if (max <= min) return '#3b82f6';
+  const t = Math.max(0, Math.min(1, (val - min) / (max - min)));
+  const palette = ['#eff6ff', '#bfdbfe', '#60a5fa', '#2563eb', '#1e40af', '#1e3a8a'];
+  return palette[Math.min(palette.length - 1, Math.floor(t * palette.length))];
+}
+
+function renderWardChips() {
+  const wrap = $('map-ward-chips');
+  if (!wrap) return;
+  wrap.innerHTML = ['ALL', ...WARDS].map((w) => `
+    <button type="button" class="ward-chip ${state.mapWardFocus === w ? 'active' : ''}" data-ward="${esc(w)}">
+      ${w === 'ALL' ? '全域' : esc(w)}
+    </button>
+  `).join('');
+  wrap.querySelectorAll('.ward-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mapWardFocus = btn.dataset.ward;
+      renderWardChips();
+      renderMap();
+    });
+  });
+}
+
+function renderMap() {
+  const svg = $('sakai-map-svg');
+  if (!svg || !state.bundle || !state.proj) return;
+  applyViewBox();
+
+  const features = state.bundle[state.layerType] || [];
+  const dataset = computeBuilderDataset(state.layerType, 'ALL');
+  const valMap = new Map();
+  const vals = [];
+  dataset.forEach((row) => {
+    const v = row.values[state.mapMetric];
+    if (typeof v === 'number' && !Number.isNaN(v)) {
+      valMap.set(row.id, v);
+      vals.push(v);
+    }
+  });
+  const min = vals.length ? Math.min(...vals) : 0;
+  const max = vals.length ? Math.max(...vals) : 1;
+  const metricDef = getAllMetricDefs().find((m) => m.key === state.mapMetric) || { label: state.mapMetric, unit: '', format: 'dec1' };
+
+  let html = '<g class="layer-districts">';
+  features.forEach((f) => {
+    const p = f.properties || {};
+    const d = geomToSvgPath(f.geometry);
+    if (!d) return;
+    const dim = state.mapWardFocus !== 'ALL' && p.ward !== state.mapWardFocus;
+    const v = valMap.get(p.id);
+    const fill = getColorScale(v, min, max);
+    const isSel = state.selectedId === p.id;
+    html += `<path d="${d}" data-dist-id="${esc(p.id)}" fill="${fill}" fill-opacity="${dim ? 0.2 : 0.78}" stroke="${isSel ? '#dc2626' : '#334155'}" stroke-width="${isSel ? 2.4 : 0.7}" style="cursor:pointer;" />`;
+  });
+  html += '</g>';
+
+  // Ward boundaries
+  if ($('chk-wards')?.checked && Array.isArray(state.bundle.wards)) {
+    html += '<g class="layer-wards" pointer-events="none">';
+    state.bundle.wards.forEach((wf) => {
+      const d = geomToSvgPath(wf.geometry);
+      if (d) html += `<path d="${d}" fill="none" stroke="#0f172a" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.55" />`;
+    });
+    html += '</g>';
+  }
+
+  // Railways & Stations
+  if ($('chk-railways')?.checked && state.bundle.railways) {
+    html += '<g class="layer-railways" pointer-events="none">';
+    (state.bundle.railways.lines || []).forEach((ln) => {
+      const pts = (ln.coords || []).map((c, i) => {
+        const [x, y] = state.proj(c[0], c[1]);
+        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join('');
+      if (pts) html += `<path d="${pts}" fill="none" stroke="#475569" stroke-width="1.2" opacity="0.7" />`;
+    });
+    (state.bundle.railways.stations || []).forEach((st) => {
+      const [x, y] = state.proj(st.lng, st.lat);
+      html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="#f8fafc" stroke="#334155" stroke-width="0.9" />`;
+    });
+    html += '</g>';
+  }
+
+  // School pins & labels
+  const showSchools = $('chk-schools')?.checked;
+  const showLabels = $('chk-labels')?.checked;
+  if (showSchools || showLabels) {
+    html += '<g class="layer-schools" pointer-events="none">';
+    features.forEach((f) => {
+      const p = f.properties || {};
+      if (state.mapWardFocus !== 'ALL' && p.ward !== state.mapWardFocus) return;
+      const lng = p.lng ?? p.centroid?.[0];
+      const lat = p.lat ?? p.centroid?.[1];
+      if (!lng || !lat) return;
+      const [x, y] = state.proj(lng, lat);
+      if (showSchools) {
+        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#dc2626" stroke="#fff" stroke-width="0.8" />`;
+      }
+      if (showLabels) {
+        const shortName = (p.name || '').replace(/(小学校|中学校)$/, '');
+        html += `<text x="${x.toFixed(1)}" y="${(y - 4).toFixed(1)}" font-size="7.5" font-weight="600" text-anchor="middle" fill="#0f172a" stroke="#ffffff" stroke-width="2" paint-order="stroke">${esc(shortName)}</text>`;
+      }
+    });
+    html += '</g>';
+  }
+
+  // Matched pins from Tab 3
+  if ($('chk-matched-pins')?.checked && state.batchResults.length > 0) {
+    html += '<g class="layer-matched" pointer-events="none">';
+    state.batchResults.forEach((r) => {
+      if (r.coord && r.coord.lng && r.coord.lat) {
+        const [x, y] = state.proj(r.coord.lng, r.coord.lat);
+        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#16a34a" stroke="#fff" stroke-width="1" />`;
+      }
+    });
+    html += '</g>';
+  }
+
+  svg.innerHTML = html;
+
+  // Bind hover & click
+  const tooltip = $('map-tooltip');
+  const propMap = new Map(features.map((f) => [f.properties.id, f.properties]));
+  svg.querySelectorAll('[data-dist-id]').forEach((el) => {
+    const id = el.dataset.distId;
+    const p = propMap.get(id);
+    if (!p) return;
+    el.addEventListener('mouseenter', (e) => {
+      if (!tooltip) return;
+      const v = valMap.get(id);
+      tooltip.innerHTML = `<strong>${esc(p.name)}</strong> (${esc(p.ward)})<br>${esc(metricDef.label)}: ${fmtNum(v, metricDef.format)} ${esc(metricDef.unit || '')}`;
+      tooltip.style.display = 'block';
+    });
+    el.addEventListener('mousemove', (e) => {
+      if (!tooltip) return;
+      const stage = svg.parentElement.getBoundingClientRect();
+      tooltip.style.left = `${e.clientX - stage.left + 12}px`;
+      tooltip.style.top = `${e.clientY - stage.top + 12}px`;
+    });
+    el.addEventListener('mouseleave', () => {
+      if (tooltip) tooltip.style.display = 'none';
+    });
+    el.addEventListener('click', () => {
+      state.selectedId = id;
+      renderMap();
+      renderInspector(p);
+    });
+  });
+
+  // Legend
+  const legend = $('map-legend');
+  if (legend) {
+    legend.innerHTML = `
+      <div style="font-weight:700;font-size:12px;margin-bottom:4px;">${esc(metricDef.label)}</div>
+      <div style="font-size:11px;color:var(--text-muted);">${fmtNum(min, metricDef.format)} 〜 ${fmtNum(max, metricDef.format)} ${esc(metricDef.unit || '')}</div>
+    `;
+  }
+}
+
+function renderInspector(p) {
+  const box = $('map-inspector');
+  if (!box) return;
+  if (!p) {
+    box.innerHTML = '<div style="padding:14px;color:var(--text-muted);font-size:12.5px;">地図上の校区をクリックすると詳細データが表示されます。</div>';
+    return;
+  }
+  const pop014 = (Number(p.age_0_5) || 0) + (Number(p.age_6_11) || 0) + (Number(p.age_12_14) || 0);
+  box.innerHTML = `
+    <div style="padding:14px;">
+      <div style="font-size:11px;color:var(--primary);font-weight:700;">${esc(p.ward)}</div>
+      <h2 style="margin:2px 0 8px;font-size:16px;">${esc(p.name)}</h2>
+      ${p.jhs_str ? `<div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">進学先中学校: <strong>${esc(p.jhs_str)}</strong></div>` : ''}
+      <div class="inspector-grid">
+        <div><span>総人口</span><strong>${fmtNum(p.pop_total)}人</strong></div>
+        <div><span>年少(0-14歳)</span><strong>${fmtNum(pop014)}人</strong></div>
+        <div><span>老年(65歳以上)</span><strong>${fmtNum(p.age_65_plus)}人</strong></div>
+        <div><span>一般世帯数</span><strong>${fmtNum(p.households)}世帯</strong></div>
+        <div><span>6歳未満世帯</span><strong>${fmtNum(p.child_hh_u6)}世帯</strong></div>
+        <div><span>高齢単身世帯</span><strong>${fmtNum(p.elderly_single_hh)}世帯</strong></div>
+        <div><span>医科(病院/診療所)</span><strong>${fmtNum(p.med_total)}施設</strong></div>
+        <div><span>歯科診療所</span><strong>${fmtNum(p.dental_count)}施設</strong></div>
+        <div><span>薬局</span><strong>${fmtNum(p.pharmacy_count)}施設</strong></div>
+        <div><span>訪問看護</span><strong>${fmtNum(p.visiting_nurse_count)}施設</strong></div>
+        <div><span>保育・幼稚園</span><strong>${fmtNum(p.childcare_count)}施設</strong></div>
+        <div><span>介護事業所</span><strong>${fmtNum(p.kaigo_count)}施設</strong></div>
+        <div><span>指定避難所</span><strong>${fmtNum(p.shelter_count)}箇所</strong></div>
+        <div><span>公園</span><strong>${fmtNum(p.park_count)}箇所</strong></div>
+      </div>
+    </div>
+  `;
+}
+
+function runMapQuickSearch() {
+  const q = ($('map-quick-search')?.value || '').trim();
+  const out = $('map-quick-result');
+  if (!out || !state.bundle || !state.matcher) return;
+  if (!q) { out.innerHTML = ''; return; }
+
+  // 1. Check school name match first
+  const allF = [...(state.bundle.elementary || []), ...(state.bundle.junior_high || [])];
+  const schoolHit = allF.find((f) => f.properties.name.includes(q));
+  if (schoolHit && !/[0-9０-９番町丁]/.test(q)) {
+    const isJhs = schoolHit.properties.name.endsWith('中学校');
+    state.layerType = isJhs ? 'junior_high' : 'elementary';
+    state.selectedId = schoolHit.properties.id;
+    renderMap();
+    renderInspector(schoolHit.properties);
+    out.innerHTML = `<div class="quick-res-box"><strong>${esc(schoolHit.properties.name)}</strong> (${esc(schoolHit.properties.ward)}) を選択しました。</div>`;
+    return;
+  }
+
+  // 2. Address match
+  const res = state.matcher.match(q, { provisional: true });
+  const statusLabel = {
+    MATCHED: '確定',
+    MATCHED_BANCHI: '番地確定',
+    MATCHED_GEO: '街区GIS確定',
+    PROVISIONAL: '仮割当',
+    AMBIGUOUS: '要確認',
+    UNMATCHED: '未判定'
+  }[res.status] || res.status;
+
+  out.innerHTML = `
+    <div class="quick-res-box">
+      <div style="font-weight:700;margin-bottom:4px;">[${esc(statusLabel)}] ${esc(res.ward || '')} ${esc(res.town || '')}</div>
+      <div>小学校区: <strong>${esc(res.elementary || (res.elementaryCandidates || []).join(' / ') || '—')}</strong></div>
+      <div>中学校区: <strong>${esc(res.juniorHigh || (res.juniorHighCandidates || []).join(' / ') || '—')}</strong></div>
+      ${res.reason ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${esc(res.reason)}</div>` : ''}
+    </div>
+  `;
+
+  // Highlight elementary district on map
+  const targetName = state.layerType === 'elementary' ? res.elementary : res.juniorHigh;
+  if (targetName) {
+    const f = (state.bundle[state.layerType] || []).find((x) => x.properties.name === targetName);
+    if (f) {
+      state.selectedId = f.properties.id;
+      renderMap();
+      renderInspector(f.properties);
+    }
+  }
+}
+
+// ============================================================================
+// Tab 2: Database Table
+// ============================================================================
+function renderDatabaseTable() {
+  const table = $('db-table');
+  if (!table || !state.bundle) return;
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+  const ward = $('db-ward-filter')?.value || 'ALL';
+  const q = ($('db-search')?.value || '').trim();
+
+  if (state.dbView === 'elementary' || state.dbView === 'junior_high') {
+    const rows = (state.bundle[state.dbView] || [])
+      .map((f) => f.properties)
+      .filter((p) => (ward === 'ALL' || p.ward === ward) && (!q || p.name.includes(q) || (p.address || '').includes(q)));
+
+    thead.innerHTML = `
+      <tr>
+        <th>区</th><th>学校名</th><th class="num">総人口</th><th class="num">年少(0-14)</th><th class="num">老年(65+)</th>
+        <th class="num">一般世帯</th><th class="num">医科</th><th class="num">歯科</th><th class="num">薬局</th><th class="num">訪看</th><th class="num">保育等</th><th class="num">介護</th>
+      </tr>
+    `;
+    tbody.innerHTML = rows.map((p) => {
+      const pop014 = (Number(p.age_0_5) || 0) + (Number(p.age_6_11) || 0) + (Number(p.age_12_14) || 0);
+      return `
+        <tr data-jump-id="${esc(p.id)}" style="cursor:pointer;">
+          <td>${esc(p.ward)}</td>
+          <td><strong>${esc(p.name)}</strong></td>
+          <td class="num">${fmtNum(p.pop_total)}</td>
+          <td class="num">${fmtNum(pop014)}</td>
+          <td class="num">${fmtNum(p.age_65_plus)}</td>
+          <td class="num">${fmtNum(p.households)}</td>
+          <td class="num">${fmtNum(p.med_total)}</td>
+          <td class="num">${fmtNum(p.dental_count)}</td>
+          <td class="num">${fmtNum(p.pharmacy_count)}</td>
+          <td class="num">${fmtNum(p.visiting_nurse_count)}</td>
+          <td class="num">${fmtNum(p.childcare_count)}</td>
+          <td class="num">${fmtNum(p.kaigo_count)}</td>
+        </tr>
+      `;
+    }).join('');
+    tbody.querySelectorAll('[data-jump-id]').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        state.layerType = state.dbView;
+        state.selectedId = tr.dataset.jumpId;
+        switchTab('map');
+        renderMap();
+      });
+    });
+  } else if (state.dbView === 'rules') {
+    const rules = (state.bundle.elem_rules || [])
+      .filter((r) => (ward === 'ALL' || r.area_ward === ward) && (!q || r.town_raw.includes(q) || r.school.includes(q)));
+    thead.innerHTML = '<tr><th>区</th><th>町丁表記</th><th>指定小学校</th><th>種別</th><th>備考</th></tr>';
+    tbody.innerHTML = rules.slice(0, 500).map((r) => `
+      <tr>
+        <td>${esc(r.area_ward)}</td>
+        <td>${esc(r.town_raw)}</td>
+        <td><strong>${esc(r.school)}</strong></td>
+        <td>${esc(r.pattern_kind)}</td>
+        <td>${esc(r.note)}</td>
+      </tr>
+    `).join('');
+  } else if (state.dbView === 'kyoka') {
+    const kyoka = (state.bundle.kyoka_rules || [])
+      .filter((k) => (ward === 'ALL' || k.ward === ward) && (!q || k.town_raw.includes(q) || k.designated_elem.includes(q) || k.permitted_elem.includes(q)));
+    thead.innerHTML = '<tr><th>区</th><th>町丁表記</th><th>指定小学校</th><th>許可小学校</th><th>指定中学校</th><th>許可中学校</th></tr>';
+    tbody.innerHTML = kyoka.map((k) => `
+      <tr>
+        <td>${esc(k.ward)}</td>
+        <td>${esc(k.town_raw)}</td>
+        <td>${esc(k.designated_elem)}</td>
+        <td><strong>${esc(k.permitted_elem)}</strong></td>
+        <td>${esc(k.designated_jhs)}</td>
+        <td><strong>${esc(k.permitted_jhs)}</strong></td>
+      </tr>
+    `).join('');
+  }
+}
+
+function exportDatabaseCsv() {
+  if (!state.bundle) return;
+  const view = state.dbView === 'junior_high' ? 'junior_high' : 'elementary';
+  const rows = (state.bundle[view] || []).map((f) => f.properties);
+  const cols = ['ward', 'name', 'pop_total', 'age_0_5', 'age_6_11', 'age_12_14', 'age_15_64', 'age_65_plus', 'households', 'child_hh_u6', 'elderly_single_hh', 'med_total', 'dental_count', 'pharmacy_count', 'visiting_nurse_count', 'childcare_count', 'kaigo_count', 'shelter_count', 'park_count'];
+  const lines = [cols.join(',')];
+  rows.forEach((p) => lines.push(cols.map((c) => `"${String(p[c] ?? '').replace(/"/g, '""')}"`).join(',')));
+  downloadText('\uFEFF' + lines.join('\n'), `sakai_${view}_database.csv`, 'text/csv;charset=utf-8');
+}
+
+// ============================================================================
+// Tab 3: Excel / CSV / Paste Parser & Format Wizard
+// ============================================================================
+function parseDelimitedToMatrix(text) {
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l) => l.trim().length > 0);
+  if (!lines.length) return [];
+  const first = lines[0];
+  const delim = (first.split('\t').length > first.split(',').length) ? '\t' : ',';
+  return lines.map((line) => {
+    if (delim === '\t') return line.split('\t').map((c) => c.trim());
+    const row = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cur += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ',') { row.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+    }
+    row.push(cur.trim());
+    return row;
+  });
+}
+
+async function loadUploadedFile(file) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+    if (!window.XLSX) return alert('Excel読み込みライブラリ (xlsx.mini.min.js) が読み込まれていません。');
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: 'array' });
+    const firstSheet = wb.SheetNames[0];
+    const matrix = window.XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '' });
+    setRawMatrix(matrix, wb, firstSheet);
+  } else {
+    const buf = await file.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('\uFFFD')) {
+      try { text = new TextDecoder('shift_jis').decode(buf); } catch {}
+    }
+    setRawMatrix(parseDelimitedToMatrix(text), null);
+  }
+}
+
+function setRawMatrix(matrix, workbook = null, activeSheet = '') {
+  state.rawWorkbook = workbook;
+  state.rawMatrix = matrix.filter((r) => Array.isArray(r) && r.some((c) => String(c ?? '').trim() !== ''));
+  if (!state.rawMatrix.length) return alert('データ行が見つかりませんでした。');
+
+  const wizard = $('format-wizard');
+  if (wizard) wizard.hidden = false;
+
+  const sheetWrap = $('xlsx-sheet-wrap');
+  const sheetSel = $('xlsx-sheet-sel');
+  if (sheetWrap && sheetSel) {
+    if (workbook && workbook.SheetNames.length > 0) {
+      sheetWrap.hidden = false;
+      sheetSel.innerHTML = workbook.SheetNames.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      if (activeSheet) sheetSel.value = activeSheet;
+    } else {
+      sheetWrap.hidden = true;
+    }
+  }
+
+  const headerSel = $('format-header-row');
+  if (headerSel) {
+    const maxH = Math.min(9, state.rawMatrix.length - 1);
+    headerSel.innerHTML = '';
+    for (let i = 0; i <= maxH; i++) {
+      const preview = state.rawMatrix[i].slice(0, 4).map((c) => String(c ?? '')).join(' | ');
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = `${i + 1}行目: ${preview.slice(0, 45)}`;
+      headerSel.appendChild(opt);
+    }
+    state.headerRowIdx = 0;
+    headerSel.value = '0';
+  }
+  refreshFormatWizardColumns();
+}
+
+function refreshFormatWizardColumns() {
+  const hIdx = state.headerRowIdx;
+  const rawH = state.rawMatrix[hIdx] || [];
+  state.headers = rawH.map((c, idx) => String(c ?? '').trim() || `列${idx + 1}`);
+  state.dataRows = state.rawMatrix.slice(hIdx + 1);
+
+  if ($('format-row-count')) $('format-row-count').textContent = `${state.dataRows.length.toLocaleString('ja-JP')} 件`;
+
+  let guessedAddr = state.headers.findIndex((h) => /住所|所在地|address|addr/i.test(h));
+  if (guessedAddr < 0) guessedAddr = 0;
+  state.addrColIdx = guessedAddr;
+
+  const addrSel = $('csv-addr-col');
+  if (addrSel) {
+    addrSel.innerHTML = state.headers.map((h, i) => `<option value="${i}">${esc(h)}</option>`).join('');
+    addrSel.value = String(guessedAddr);
+  }
+
+  const catWrap = $('format-cat-cols');
+  if (catWrap) {
+    catWrap.innerHTML = state.headers.map((h, i) => {
+      if (i === guessedAddr) return '';
+      const autoCheck = /区分|種別|分類|カテゴリ|type|category/i.test(h) ? 'checked' : '';
+      return `<label class="check-pill"><input type="checkbox" class="chk-cat-col" value="${i}" ${autoCheck}> ${esc(h)}</label>`;
+    }).join('');
+  }
+
+  const numWrap = $('format-num-cols');
+  if (numWrap) {
+    numWrap.innerHTML = state.headers.map((h, i) => {
+      if (i === guessedAddr) return '';
+      const sampleVals = state.dataRows.slice(0, 15).map((r) => String(r[i] ?? '').replace(/,/g, '').trim()).filter(Boolean);
+      const isNum = sampleVals.length > 0 && sampleVals.every((v) => !Number.isNaN(Number(v)));
+      const autoCheck = (isNum || /数|額|定員|面積|人口|件|bed|count/i.test(h)) ? 'checked' : '';
+      return `
+        <div class="num-col-row">
+          <label class="check-pill">
+            <input type="checkbox" class="chk-num-col" value="${i}" ${autoCheck}> ${esc(h)}
+          </label>
+          <select class="sel-num-agg" data-col-idx="${i}" aria-label="${esc(h)}の集計方法">
+            <option value="sum">合計 (SUM)</option>
+            <option value="avg">平均 (AVG)</option>
+            <option value="count">有効件数 (COUNT)</option>
+            <option value="max">最大 (MAX)</option>
+            <option value="min">最小 (MIN)</option>
+          </select>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+function runBatchMatch() {
+  if (!state.matcher || !state.dataRows.length) return;
+  state.addrColIdx = parseInt($('csv-addr-col')?.value ?? '0', 10);
+  state.catColIdxs = Array.from(document.querySelectorAll('.chk-cat-col:checked')).map((el) => parseInt(el.value, 10));
+  state.numColConfigs = Array.from(document.querySelectorAll('.chk-num-col:checked')).map((el) => {
+    const idx = parseInt(el.value, 10);
+    const agg = document.querySelector(`.sel-num-agg[data-col-idx="${idx}"]`)?.value || 'sum';
+    return { idx, agg };
+  });
+
+  const provisional = $('chk-provisional-mode')?.checked !== false;
+  state.batchResults = state.dataRows.map((row) => {
+    const addr = String(row[state.addrColIdx] ?? '').trim();
+    const m = addr ? state.matcher.match(addr, { provisional }) : { status: 'unmatched', input: '' };
+    return { ...m, rawRow: row };
+  });
+
+  if ($('batch-results-area')) $('batch-results-area').hidden = false;
+  if ($('batch-empty-guide')) $('batch-empty-guide').hidden = true;
+  if ($('tab-match-count')) {
+    $('tab-match-count').hidden = false;
+    $('tab-match-count').textContent = String(state.batchResults.length);
+  }
+
+  renderBatchKpis();
+  renderBatchTable();
+  populateSelectOptions();
+  renderAnalyticsAll();
+}
+
+function renderBatchKpis() {
+  const box = $('batch-kpi-cards');
+  if (!box) return;
+  const total = state.batchResults.length;
+  const exact = state.batchResults.filter((r) => ['MATCHED', 'MATCHED_BANCHI', 'MATCHED_GEO'].includes(r.status)).length;
+  const prov = state.batchResults.filter((r) => r.status === 'PROVISIONAL').length;
+  const amb = state.batchResults.filter((r) => r.status === 'AMBIGUOUS').length;
+  const unm = state.batchResults.filter((r) => !r.status || r.status === 'UNMATCHED').length;
+
+  box.innerHTML = `
+    <div class="summary-card"><div class="summary-val">${total}</div><div class="summary-lbl">読込総件数</div></div>
+    <div class="summary-card"><div class="summary-val" style="color:var(--ok);">${exact}</div><div class="summary-lbl">確定判定</div></div>
+    <div class="summary-card"><div class="summary-val" style="color:var(--warn);">${prov}</div><div class="summary-lbl">仮割当</div></div>
+    <div class="summary-card"><div class="summary-val">${amb + unm}</div><div class="summary-lbl">要確認 / 未判定</div></div>
+  `;
+}
+
+function renderBatchTable() {
+  const table = $('batch-table');
+  if (!table) return;
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+
+  if (state.batchTab === 'detail') {
+    thead.innerHTML = '<tr><th>#</th><th>入力住所</th><th>判定</th><th>小学校区</th><th>中学校区</th><th>判定理由</th></tr>';
+    tbody.innerHTML = state.batchResults.slice(0, 300).map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${esc(r.input)}</td>
+        <td>${esc(r.status)}</td>
+        <td><strong>${esc(r.elementary || (r.elementaryCandidates || []).join(' / ') || '—')}</strong></td>
+        <td>${esc(r.juniorHigh || (r.juniorHighCandidates || []).join(' / ') || '—')}</td>
+        <td style="font-size:11.5px;color:var(--text-muted);">${esc(r.reason || '')}</td>
+      </tr>
+    `).join('');
+  } else {
+    const unit = state.batchTab === 'agg_jhs' ? 'junior_high' : 'elementary';
+    const dataset = computeBuilderDataset(unit, 'ALL');
+    thead.innerHTML = '<tr><th>区</th><th>校区名</th><th class="num">該当件数</th><th class="num">総人口</th></tr>';
+    tbody.innerHTML = dataset
+      .filter((d) => (d.values.csv_count || 0) > 0)
+      .sort((a, b) => (b.values.csv_count || 0) - (a.values.csv_count || 0))
+      .map((d) => `
+        <tr>
+          <td>${esc(d.ward)}</td>
+          <td><strong>${esc(d.name)}</strong></td>
+          <td class="num"><strong>${fmtNum(d.values.csv_count)}</strong></td>
+          <td class="num">${fmtNum(d.values.pop_total)}</td>
+        </tr>
+      `).join('');
+  }
+}
+
+function exportBatchDetailCsv() {
+  if (!state.batchResults.length) return;
+  const headers = [...state.headers, '判定結果', '小学校区', '中学校区', '判定理由'];
+  const lines = [headers.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(',')];
+  state.batchResults.forEach((r) => {
+    const row = [
+      ...(r.rawRow || []),
+      r.status,
+      r.elementary || (r.elementaryCandidates || []).join(' / '),
+      r.juniorHigh || (r.juniorHighCandidates || []).join(' / '),
+      r.reason || ''
+    ];
+    lines.push(row.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','));
+  });
+  downloadText('\uFEFF' + lines.join('\n'), 'sakai_matched_detail.csv', 'text/csv;charset=utf-8');
+}
+
+function exportBatchAggCsv() {
+  const unit = state.batchTab === 'agg_jhs' ? 'junior_high' : 'elementary';
+  const dataset = computeBuilderDataset(unit, 'ALL');
+  const lines = ['区,校区名,該当件数,総人口'];
+  dataset.forEach((d) => lines.push(`"${d.ward}","${d.name}",${d.values.csv_count || 0},${d.values.pop_total || 0}`));
+  downloadText('\uFEFF' + lines.join('\n'), `sakai_matched_agg_${unit}.csv`, 'text/csv;charset=utf-8');
+}
+
+// ============================================================================
+// Tab 4: Free Statistical Builder & Custom Formula Engine
+// ============================================================================
+function populateSelectOptions() {
+  const defs = getAllMetricDefs();
+  const grouped = new Map();
+  defs.forEach((d) => {
+    if (d.requiresBatch && state.batchResults.length === 0) return;
+    const g = d.group || 'その他';
+    if (!grouped.has(g)) grouped.set(g, []);
+    grouped.get(g).push(d);
+  });
+
+  const fillGrouped = (selEl, currentVal) => {
+    if (!selEl) return;
+    selEl.innerHTML = '';
+    grouped.forEach((items, groupName) => {
+      const og = document.createElement('optgroup');
+      og.label = groupName;
+      items.forEach((it) => {
+        const opt = document.createElement('option');
+        opt.value = it.key;
+        opt.textContent = it.unit ? `${it.label} (${it.unit})` : it.label;
+        og.appendChild(opt);
+      });
+      selEl.appendChild(og);
+    });
+    if (currentVal && Array.from(selEl.options).some((o) => o.value === currentVal)) selEl.value = currentVal;
+  };
+
+  fillGrouped($('map-metric'), state.mapMetric);
+  fillGrouped($('builder-map-col-sel'), state.mapMetric);
+  fillGrouped($('rank-metric'), $('rank-metric')?.value || 'pop_total');
+
+  // Custom metric numerator & denominator (all numeric metrics)
+  const fillFlat = (selEl, defaultKey) => {
+    if (!selEl) return;
+    const prev = selEl.value;
+    selEl.innerHTML = '';
+    grouped.forEach((items, groupName) => {
+      const og = document.createElement('optgroup');
+      og.label = groupName;
+      items.forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = d.key;
+        opt.textContent = d.label;
+        og.appendChild(opt);
+      });
+      selEl.appendChild(og);
+    });
+    if (prev && Array.from(selEl.options).some((o) => o.value === prev)) selEl.value = prev;
+    else if (defaultKey && Array.from(selEl.options).some((o) => o.value === defaultKey)) selEl.value = defaultKey;
+  };
+
+  fillFlat($('cm-num'), 'dental_count');
+  fillFlat($('cm-den'), 'pop_total');
+
+  // Compare school select
+  const cmpSel = $('compare-school-select');
+  if (cmpSel && state.bundle) {
+    cmpSel.innerHTML = '<option value="">＋ 比較する小学校区を追加…</option>';
+    (state.bundle.elementary || []).forEach((f) => {
+      const opt = document.createElement('option');
+      opt.value = f.properties.id;
+      opt.textContent = `${f.properties.name} (${f.properties.ward})`;
+      cmpSel.appendChild(opt);
+    });
+  }
+}
+
+function computeBuilderDataset(unitOverride = null, wardOverride = null) {
+  if (!state.bundle) return [];
+  const unit = unitOverride || state.aggUnit;
+  const wardFilter = wardOverride || state.builderWard;
+  const defs = getAllMetricDefs();
+
+  // Build base rows depending on unit
+  let baseRows = [];
+  if (unit === 'ward') {
+    const byWard = new Map(WARDS.map((w) => [w, { id: w, ward: w, name: w }]));
+    (state.bundle.elementary || []).forEach((f) => {
+      const p = f.properties || {};
+      const target = byWard.get(p.ward);
+      if (!target) return;
+      Object.keys(p).forEach((k) => {
+        if (typeof p[k] === 'number' && !['lat', 'lng', 'density', 'aging_rate', 'child_rate'].includes(k)) {
+          target[k] = (target[k] || 0) + p[k];
+        }
+      });
+    });
+    baseRows = Array.from(byWard.values()).filter((r) => wardFilter === 'ALL' || r.ward === wardFilter);
+  } else {
+    baseRows = (state.bundle[unit] || [])
+      .map((f) => f.properties)
+      .filter((p) => wardFilter === 'ALL' || p.ward === wardFilter);
+  }
+
+  // Group batchResults by unit
+  const batchMap = new Map();
+  let totalBatch = 0;
+  state.batchResults.forEach((r) => {
+    const key = unit === 'ward' ? r.ward : (unit === 'elementary' ? r.elementary : r.juniorHigh);
+    if (!key) return;
+    totalBatch++;
+    if (!batchMap.has(key)) batchMap.set(key, []);
+    batchMap.get(key).push(r);
+  });
+
+  return baseRows.map((p) => {
+    const rows = batchMap.get(p.name) || [];
+    const values = {};
+
+    // 1. Direct & calc & dynamic metrics
+    defs.forEach((d) => {
+      if (d.isCustom) return;
+      if (d.isDynamicCat) {
+        values[d.key] = rows.filter((r) => (String(r.rawRow?.[d.colIdx] ?? '').trim() || '(空欄)') === d.catVal).length;
+      } else if (d.isDynamicNum) {
+        const nums = rows.map((r) => Number(String(r.rawRow?.[d.colIdx] ?? '').replace(/,/g, '').trim())).filter((n) => !Number.isNaN(n));
+        if (!nums.length) values[d.key] = 0;
+        else if (d.agg === 'sum') values[d.key] = nums.reduce((a, b) => a + b, 0);
+        else if (d.agg === 'avg') values[d.key] = nums.reduce((a, b) => a + b, 0) / nums.length;
+        else if (d.agg === 'count') values[d.key] = nums.length;
+        else if (d.agg === 'max') values[d.key] = Math.max(...nums);
+        else if (d.agg === 'min') values[d.key] = Math.min(...nums);
+      } else if (d.key === 'csv_count') {
+        values[d.key] = rows.length;
+      } else if (d.key === 'match_rate') {
+        values[d.key] = totalBatch > 0 ? (rows.length / totalBatch) * 100 : 0;
+      } else if (d.calc) {
+        values[d.key] = d.calc(p);
+      } else if (d.numKey && d.denKey) {
+        // Defer ratio calc until base values are populated
+      } else {
+        values[d.key] = p[d.key] !== undefined ? Number(p[d.key]) : null;
+      }
+    });
+
+    // 2. Built-in ratios (use values[...] so pop_0_14 works too)
+    defs.forEach((d) => {
+      if (!d.isCustom && d.numKey && d.denKey) {
+        const num = Number(values[d.numKey] ?? p[d.numKey] ?? 0);
+        const den = Number(values[d.denKey] ?? p[d.denKey] ?? 0);
+        values[d.key] = den > 0 ? (num / den) * (d.scale || 1) : null;
+      }
+    });
+
+    // 3. User custom metrics
+    state.customMetrics.forEach((cm) => {
+      const num = Number(values[cm.numKey] ?? 0);
+      const den = Number(values[cm.denKey] ?? 0);
+      values[cm.key] = den > 0 ? (num / den) * (cm.scale || 1) : null;
+    });
+
+    return { id: p.id, ward: p.ward || '', name: p.name || p.id, props: p, values };
+  });
+}
+
+function addCustomMetric() {
+  const numKey = $('cm-num')?.value;
+  const denKey = $('cm-den')?.value;
+  const rawScale = $('cm-scale')?.value || '10000';
+  const isPct = rawScale === '100_pct';
+  const scale = isPct ? 100 : Number(rawScale);
+  const customName = ($('cm-name')?.value || '').trim();
+  if (!numKey || !denKey) return;
+
+  const defs = getAllMetricDefs();
+  const numDef = defs.find((d) => d.key === numKey);
+  const denDef = defs.find((d) => d.key === denKey);
+  if (!numDef || !denDef) return;
+
+  const scaleLabel = scale === 1 ? '' : isPct ? ' (%)' : ` (${scale.toLocaleString('ja-JP')}あたり)`;
+  const label = customName || `${numDef.label} ÷ ${denDef.label}${scaleLabel}`;
+  const key = `custom_${Date.now()}`;
+  const formula = scale === 1
+    ? `${numDef.label} ÷ ${denDef.label}`
+    : `(${numDef.label} ÷ ${denDef.label}) × ${scale.toLocaleString('ja-JP')}`;
+
+  state.customMetrics.push({
+    key,
+    label,
+    unit: isPct ? '%' : '',
+    group: 'カスタム指標（自由作成）',
+    format: 'dec2',
+    isCustom: true,
+    numKey,
+    denKey,
+    scale,
+    formula,
+    desc: 'ユーザーが自由に作成した指標です。'
+  });
+
+  state.selectedMetrics.push(key);
+  if ($('cm-name')) $('cm-name').value = '';
+
+  renderCustomMetricList();
+  populateSelectOptions();
+  renderBuilderChips();
+  renderBuilderTable();
+  renderRankings();
+}
+
+function renderCustomMetricList() {
+  const wrap = $('custom-metric-list');
+  if (!wrap) return;
+  wrap.innerHTML = state.customMetrics.map((cm) => `
+    <span class="custom-metric-tag">
+      <span>${esc(cm.label)}</span>
+      <button type="button" class="chip-fx" data-fx-key="${esc(cm.key)}" title="計算式を表示">fx</button>
+      <button type="button" class="btn-del-cm" data-cm-key="${esc(cm.key)}" aria-label="削除">×</button>
+    </span>
+  `).join('');
+
+  wrap.querySelectorAll('[data-fx-key]').forEach((btn) => btn.addEventListener('click', () => showFormulaDialog(btn.dataset.fxKey)));
+  wrap.querySelectorAll('.btn-del-cm').forEach((btn) => btn.addEventListener('click', () => {
+    const k = btn.dataset.cmKey;
+    state.customMetrics = state.customMetrics.filter((c) => c.key !== k);
+    state.selectedMetrics = state.selectedMetrics.filter((s) => s !== k);
+    renderCustomMetricList();
+    populateSelectOptions();
+    renderBuilderChips();
+    renderBuilderTable();
+    renderRankings();
+  }));
+}
+
+function renderAnalyticsAll() {
+  renderAnalyticsKpis();
+  renderBuilderChips();
+  renderBuilderTable();
+  renderWardChart();
+  renderRankings();
+  renderCompareTable();
+}
+
+function renderAnalyticsKpis() {
+  const box = $('analytics-kpis');
+  if (!box || !state.bundle) return;
+  const dataset = computeBuilderDataset();
+  const sumPop = dataset.reduce((s, r) => s + (r.values.pop_total || 0), 0);
+  const sumHH = dataset.reduce((s, r) => s + (r.values.households || 0), 0);
+  const sumMed = dataset.reduce((s, r) => s + (r.values.med_total || 0), 0);
+  const sumDent = dataset.reduce((s, r) => s + (r.values.dental_count || 0), 0);
+  box.innerHTML = `
+    <div class="summary-card"><div class="summary-val">${dataset.length}</div><div class="summary-lbl">集計対象数</div></div>
+    <div class="summary-card"><div class="summary-val">${fmtNum(sumPop)}</div><div class="summary-lbl">総人口</div></div>
+    <div class="summary-card"><div class="summary-val">${fmtNum(sumHH)}</div><div class="summary-lbl">一般世帯数</div></div>
+    <div class="summary-card"><div class="summary-val">${fmtNum(sumMed)} / ${fmtNum(sumDent)}</div><div class="summary-lbl">医科 / 歯科</div></div>
+  `;
+}
+
+function renderBuilderChips() {
+  const wrap = $('builder-metric-chips');
+  if (!wrap) return;
+  const defs = getAllMetricDefs();
+  const grouped = new Map();
+  defs.forEach((d) => {
+    if (d.requiresBatch && state.batchResults.length === 0) return;
+    const g = d.group || 'その他';
+    if (!grouped.has(g)) grouped.set(g, []);
+    grouped.get(g).push(d);
+  });
+
+  let html = '';
+  grouped.forEach((items, groupName) => {
+    html += `<div class="metric-group-label">${esc(groupName)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">`;
+    items.forEach((d) => {
+      const active = state.selectedMetrics.includes(d.key);
+      const hasFx = Boolean(d.formula);
+      html += `
+        <span class="metric-chip ${active ? 'active' : ''}">
+          <button type="button" class="chip-toggle" data-metric-key="${esc(d.key)}" style="background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:0;">${esc(d.label)}</button>
+          ${hasFx ? `<button type="button" class="chip-fx" data-fx-key="${esc(d.key)}" title="計算式を見る">fx</button>` : ''}
+        </span>
+      `;
+    });
+    html += '</div>';
+  });
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll('.chip-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.metricKey;
+      if (state.selectedMetrics.includes(k)) state.selectedMetrics = state.selectedMetrics.filter((x) => x !== k);
+      else state.selectedMetrics.push(k);
+      renderBuilderChips();
+      renderBuilderTable();
+    });
+  });
+  wrap.querySelectorAll('.chip-fx').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showFormulaDialog(btn.dataset.fxKey);
+    });
+  });
+}
+
+function renderBuilderTable() {
+  const table = $('builder-table');
+  if (!table || !state.bundle) return;
+  const dataset = computeBuilderDataset();
+  const defs = getAllMetricDefs();
+  const activeDefs = state.selectedMetrics.map((k) => defs.find((d) => d.key === k)).filter(Boolean);
+
+  dataset.sort((a, b) => {
+    const va = state.builderSortCol === 'ward' || state.builderSortCol === 'name' ? a[state.builderSortCol] : (a.values[state.builderSortCol] ?? -Infinity);
+    const vb = state.builderSortCol === 'ward' || state.builderSortCol === 'name' ? b[state.builderSortCol] : (b.values[state.builderSortCol] ?? -Infinity);
+    if (typeof va === 'string' && typeof vb === 'string') {
+      return state.builderSortDir === 'asc' ? va.localeCompare(vb, 'ja') : vb.localeCompare(va, 'ja');
+    }
+    return state.builderSortDir === 'asc' ? (va - vb) : (vb - va);
+  });
+
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+
+  thead.innerHTML = `
+    <tr>
+      <th data-sort="ward" style="cursor:pointer;">区</th>
+      <th data-sort="name" style="cursor:pointer;">校区・行政区名</th>
+      ${activeDefs.map((d) => `
+        <th class="num" data-sort="${esc(d.key)}" style="cursor:pointer;">
+          <span>${esc(d.label)}</span>
+          ${d.formula ? `<button type="button" class="th-fx-btn" data-fx-key="${esc(d.key)}" title="計算式を表示">fx</button>` : ''}
+        </th>
+      `).join('')}
+    </tr>
+  `;
+
+  thead.querySelectorAll('th[data-sort]').forEach((th) => {
+    th.addEventListener('click', (e) => {
+      if (e.target.closest('.th-fx-btn')) return;
+      const col = th.dataset.sort;
+      if (state.builderSortCol === col) state.builderSortDir = state.builderSortDir === 'asc' ? 'desc' : 'asc';
+      else { state.builderSortCol = col; state.builderSortDir = 'desc'; }
+      renderBuilderTable();
+    });
+  });
+  thead.querySelectorAll('.th-fx-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showFormulaDialog(btn.dataset.fxKey);
+    });
+  });
+
+  tbody.innerHTML = dataset.map((row) => `
+    <tr>
+      <td>${esc(row.ward)}</td>
+      <td><strong>${esc(row.name)}</strong></td>
+      ${activeDefs.map((d) => `<td class="num">${fmtNum(row.values[d.key], d.format)}</td>`).join('')}
+    </tr>
+  `).join('');
+}
+
+function showFormulaDialog(metricKey) {
+  const dlg = $('dialog-formula');
+  const body = $('dialog-formula-body');
+  if (!dlg || !body) return;
+  const def = getAllMetricDefs().find((d) => d.key === metricKey);
+  if (!def) return;
+
+  const dataset = computeBuilderDataset('elementary', 'ALL');
+  let sampleHtml = '';
+  if (def.numKey && def.denKey) {
+    const sumNum = dataset.reduce((acc, r) => acc + (Number(r.values[def.numKey]) || 0), 0);
+    const sumDen = dataset.reduce((acc, r) => acc + (Number(r.values[def.denKey]) || 0), 0);
+    const val = sumDen > 0 ? (sumNum / sumDen) * (def.scale || 1) : 0;
+    sampleHtml = `
+      <div style="margin-top:12px;padding:10px;background:var(--surface-2);border-radius:8px;font-size:13px;">
+        <strong>堺市全体の計算例:</strong><br>
+        ${fmtNum(sumNum, 'dec1')} ÷ ${fmtNum(sumDen, 'dec1')}${def.scale && def.scale !== 1 ? ` × ${def.scale.toLocaleString('ja-JP')}` : ''}
+        = <strong>${fmtNum(val, def.format)} ${esc(def.unit || '')}</strong>
+      </div>
+    `;
+  }
+
+  body.innerHTML = `
+    <h2 style="margin:0 0 8px;font-size:16px;">${esc(def.label)}</h2>
+    <div style="padding:10px;background:var(--primary-soft);border-radius:8px;font-family:monospace;font-size:13px;margin-bottom:8px;">
+      ${esc(def.formula || '集計元データの直接値')}
+    </div>
+    <p style="margin:0;color:var(--text-muted);font-size:13px;">${esc(def.desc || '')}</p>
+    ${sampleHtml}
+  `;
+  dlg.showModal();
+}
+
+function renderWardChart() {
+  const box = $('ward-chart-box');
+  if (!box || !state.bundle) return;
+  const dataset = computeBuilderDataset('ward', 'ALL');
+  const maxPop = Math.max(...dataset.map((r) => r.values.pop_total || 0), 1);
+
+  box.innerHTML = dataset.map((r) => {
+    const pop = r.values.pop_total || 0;
+    const p014 = r.values.pop_0_14 || 0;
+    const p65 = r.values.age_65_plus || 0;
+    const wPct = Math.round((pop / maxPop) * 100);
+    return `
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;">
+          <strong>${esc(r.ward)}</strong>
+          <span>${fmtNum(pop)}人 (年少 ${fmtNum(p014)} / 老年 ${fmtNum(p65)})</span>
+        </div>
+        <div style="height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden;">
+          <div style="width:${wPct}%;height:100%;background:var(--primary);"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderRankings() {
+  const box = $('ranking-chart-box');
+  if (!box || !state.bundle) return;
+  const key = $('rank-metric')?.value || 'pop_total';
+  const order = $('rank-order')?.value || 'desc';
+  const def = getAllMetricDefs().find((d) => d.key === key) || { label: key, unit: '', format: 'dec1' };
+
+  const dataset = computeBuilderDataset()
+    .filter((r) => typeof r.values[key] === 'number' && !Number.isNaN(r.values[key]))
+    .sort((a, b) => order === 'asc' ? a.values[key] - b.values[key] : b.values[key] - a.values[key]);
+
+  box.innerHTML = dataset.slice(0, 15).map((r, i) => `
+    <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12.5px;">
+      <span><strong>${i + 1}.</strong> ${esc(r.name)} <small style="color:var(--text-muted);">(${esc(r.ward)})</small></span>
+      <strong>${fmtNum(r.values[key], def.format)} ${esc(def.unit || '')}</strong>
+    </div>
+  `).join('');
+}
+
+function renderCompareTable() {
+  const box = $('compare-table-box');
+  if (!box || !state.bundle) return;
+  if (state.compareIds.length === 0) {
+    box.innerHTML = '<div style="font-size:12.5px;color:var(--text-muted);">上のドロップダウンから小学校区を追加すると、指標を横並び比較できます。</div>';
+    return;
+  }
+  const dataset = computeBuilderDataset('elementary', 'ALL');
+  const rows = state.compareIds.map((id) => dataset.find((d) => d.id === id)).filter(Boolean);
+  const defs = getAllMetricDefs();
+  const activeDefs = state.selectedMetrics.map((k) => defs.find((d) => d.key === k)).filter(Boolean);
+
+  box.innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr><th>指標</th>${rows.map((r) => `<th>${esc(r.name)}</th>`).join('')}</tr>
+      </thead>
+      <tbody>
+        ${activeDefs.map((d) => `
+          <tr>
+            <td><strong>${esc(d.label)}</strong></td>
+            ${rows.map((r) => `<td class="num">${fmtNum(r.values[d.key], d.format)} ${esc(d.unit || '')}</td>`).join('')}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function exportBuilderCsv() {
+  const dataset = computeBuilderDataset();
+  const defs = getAllMetricDefs();
+  const activeDefs = state.selectedMetrics.map((k) => defs.find((d) => d.key === k)).filter(Boolean);
+  const headers = ['区', '名称', ...activeDefs.map((d) => d.label)];
+  const lines = [headers.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(',')];
+  dataset.forEach((row) => {
+    const cols = [row.ward, row.name, ...activeDefs.map((d) => row.values[d.key] ?? '')];
+    lines.push(cols.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','));
+  });
+  downloadText('\uFEFF' + lines.join('\n'), `sakai_${state.aggUnit}_custom_stats.csv`, 'text/csv;charset=utf-8');
+}
+
+function exportWardStatsCsv() {
+  const dataset = computeBuilderDataset('ward', 'ALL');
+  const lines = ['区,総人口,年少(0-14),生産年齢(15-64),老年(65+),一般世帯,医科,歯科,薬局,訪看'];
+  dataset.forEach((r) => {
+    lines.push(`"${r.ward}",${r.values.pop_total || 0},${r.values.pop_0_14 || 0},${r.values.age_15_64 || 0},${r.values.age_65_plus || 0},${r.values.households || 0},${r.values.med_total || 0},${r.values.dental_count || 0},${r.values.pharmacy_count || 0},${r.values.visiting_nurse_count || 0}`);
+  });
+  downloadText('\uFEFF' + lines.join('\n'), 'sakai_ward_stats.csv', 'text/csv;charset=utf-8');
+}
+
+function downloadText(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -91,1741 +1863,7 @@ function downloadCsv(filename, headers, rows) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  URL.revokeObjectURL(url);
 }
 
-function parseDelimitedText(text) {
-  const clean = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
-  if (!clean) return { headers: [], rows: [] };
-  const firstLine = clean.split('\n')[0];
-  const delim = (firstLine.match(/\t/g) || []).length > (firstLine.match(/,/g) || []).length ? '\t' : ',';
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < clean.length; i++) {
-    const ch = clean[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (clean[i + 1] === '"') { cell += '"'; i++; }
-        else inQuotes = false;
-      } else cell += ch;
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === delim) {
-      row.push(cell.trim());
-      cell = '';
-    } else if (ch === '\n') {
-      row.push(cell.trim());
-      if (row.some((c) => c !== '')) rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += ch;
-    }
-  }
-  row.push(cell.trim());
-  if (row.some((c) => c !== '')) rows.push(row);
-  if (rows.length === 0) return { headers: [], rows: [] };
-  const firstLooksLikeAddr = rows[0].length === 1 && /(堺|区|町|丁|台|番|\d)/.test(rows[0][0]) && !/住所|address|所在地/i.test(rows[0][0]);
-  return firstLooksLikeAddr ? { headers: ['住所'], rows } : { headers: rows[0], rows: rows.slice(1) };
-}
-
-function rampColor(t, palette) {
-  const clamped = Math.max(0, Math.min(1, t));
-  const idx = clamped * (palette.length - 1);
-  const lo = Math.floor(idx);
-  const hi = Math.min(palette.length - 1, lo + 1);
-  const f = idx - lo;
-  const c1 = palette[lo];
-  const c2 = palette[hi];
-  return `rgb(${Math.round(c1[0] + (c2[0] - c1[0]) * f)}, ${Math.round(c1[1] + (c2[1] - c1[1]) * f)}, ${Math.round(c1[2] + (c2[2] - c1[2]) * f)})`;
-}
-
-const PALETTES = {
-  blue: [[239, 246, 255], [191, 219, 254], [96, 165, 250], [37, 99, 235], [30, 58, 138]],
-  teal: [[240, 253, 250], [153, 246, 228], [45, 212, 191], [13, 148, 136], [19, 78, 74]],
-  amber: [[255, 251, 235], [253, 230, 138], [251, 191, 36], [217, 119, 6], [120, 53, 15]],
-  rose: [[255, 241, 242], [254, 205, 211], [251, 113, 133], [225, 29, 72], [136, 19, 55]],
-  violet: [[245, 243, 255], [221, 214, 254], [167, 139, 250], [124, 58, 237], [76, 29, 149]],
-};
-
-function statusBadgeHtml(status) {
-  switch (status) {
-    case 'MATCHED': return '<span class="pill pill-ok">確定</span>';
-    case 'MATCHED_BANCHI': return '<span class="pill pill-banchi">確定(番地)</span>';
-    case 'MATCHED_GEO': return '<span class="pill pill-geo">確定(境界)</span>';
-    case 'PROVISIONAL': return '<span class="pill pill-prov">仮割当</span>';
-    case 'NEEDS_REVIEW': return '<span class="pill pill-warn">要確認</span>';
-    default: return '<span class="pill pill-err">対象外</span>';
-  }
-}
-
-class SakaiApp {
-  constructor(bundle) {
-    this.bundle = bundle;
-    this.matcher = new SakaiAddressMatcher(bundle);
-
-    // Map state
-    this.activeTab = 'map';
-    this.layerType = 'elementary';
-    this.metric = 'ward';
-    this.selectedWard = 'ALL';
-    this.selectedId = null;
-    this.showWards = true;
-    this.showRailways = true;
-    this.showSchools = true;
-    this.showLabels = true;
-    this.showMatchedPins = true;
-
-    // Database state
-    this.dbView = 'elementary';
-    this.dbWard = 'ALL';
-    this.dbQuery = '';
-
-    // Batch match state
-    this.provisionalMode = true;
-    this.batchRaw = null;
-    this.batchAddrCol = 0;
-    this.batchResults = [];
-    this.batchCountsElem = new Map();
-    this.batchCountsJhs = new Map();
-    this.batchSubTab = 'detail';
-
-    // Free statistical builder state
-    this.aggUnit = 'elementary'; // elementary | junior_high | ward
-    this.builderWard = 'ALL';
-    this.builderPivotCol = '';
-    this.builderNumCol = '';
-    this.builderNumFn = 'sum';
-    this.builderMetrics = new Set(BUILDER_METRICS.filter((m) => m.defaultOn).map((m) => m.key));
-    this.customMapValues = new Map(); // schoolName -> numeric value for map choropleth
-    this.customMapLabel = 'カスタム集計値';
-
-    // Analytics state
-    this.rankMetric = 'pop_total';
-    this.rankOrder = 'desc';
-    this.compareIds = [];
-
-    // Projection
-    const [minLng, minLat, maxLng, maxLat] = bundle.meta.bounds;
-    this.cosLat = Math.cos((34.55 * Math.PI) / 180);
-    const padX = (maxLng - minLng) * 0.06;
-    const padY = (maxLat - minLat) * 0.06;
-    this.projMinX = (minLng - padX) * this.cosLat;
-    this.projMaxX = (maxLng + padX) * this.cosLat;
-    this.projMinY = minLat - padY;
-    this.projMaxY = maxLat + padY;
-    this.svgW = 1000;
-    this.svgH = Math.round(((this.projMaxY - this.projMinY) / (this.projMaxX - this.projMinX)) * this.svgW);
-
-    // ViewBox & pointer/pinch state
-    this.vb = { x: 0, y: 0, w: this.svgW, h: this.svgH };
-    this.activePointers = new Map();
-    this.pinchStartDist = null;
-    this.pinchStartVb = null;
-    this.isDragging = false;
-    this.dragMoved = false;
-    this.capturedPointerId = null;
-    this.dragStart = null;
-    this.quickPin = null;
-
-    // Lookups
-    this.elemById = new Map(bundle.elementary.map((f) => [f.properties.id, f]));
-    this.elemByName = new Map(bundle.elementary.map((f) => [f.properties.name, f]));
-    this.jhsById = new Map(bundle.junior_high.map((f) => [f.properties.id, f]));
-    this.jhsByName = new Map(bundle.junior_high.map((f) => [f.properties.name, f]));
-
-    this.compareIds = ['浅香山小学校', '深井小学校', '白鷺小学校', '鳳小学校', '中百舌鳥小学校']
-      .map((n) => this.elemByName.get(n)?.properties.id)
-      .filter(Boolean);
-  }
-
-  project(lng, lat) {
-    const x = ((lng * this.cosLat - this.projMinX) / (this.projMaxX - this.projMinX)) * this.svgW;
-    const y = ((this.projMaxY - lat) / (this.projMaxY - this.projMinY)) * this.svgH;
-    return [x, y];
-  }
-
-  geomToSvgPath(geometry) {
-    const ringsToPath = (rings) =>
-      rings.map((ring) => {
-        let d = '';
-        for (let i = 0; i < ring.length; i++) {
-          const [x, y] = this.project(ring[i][0], ring[i][1]);
-          d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-        }
-        return d + 'Z';
-      }).join('');
-    if (geometry.type === 'Polygon') return ringsToPath(geometry.coordinates);
-    if (geometry.type === 'MultiPolygon') return geometry.coordinates.map(ringsToPath).join('');
-    return '';
-  }
-
-  getFeatureBounds(feature) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    const visit = (coords) => {
-      if (typeof coords[0] === 'number') {
-        const [x, y] = this.project(coords[0], coords[1]);
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      } else {
-        for (const c of coords) visit(c);
-      }
-    };
-    visit(feature.geometry.coordinates);
-    return { minX, minY, maxX, maxY };
-  }
-
-  init() {
-    this.bindHeaderAndTabs();
-    this.bindMapControls();
-    this.bindDatabaseControls();
-    this.bindMatcherControls();
-    this.bindAnalyticsControls();
-    this.setupDialogFallbacks();
-
-    const totalPop = this.bundle.elementary.reduce((s, f) => s + f.properties.pop_total, 0);
-    document.getElementById('hdr-pop').textContent = `${fmtNum(totalPop)}人`;
-    document.getElementById('hdr-schools').textContent = `小${this.bundle.elementary.length} / 中${this.bundle.junior_high.length}`;
-
-    this.renderMap();
-    this.renderInspector();
-    this.renderDatabaseTable();
-    this.renderAnalytics();
-  }
-
-  /* ===================== TABS & HEADER ===================== */
-  bindHeaderAndTabs() {
-    const tabs = [...document.querySelectorAll('.tab-btn')];
-    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
-
-    const activate = (tabId) => {
-      this.activeTab = tabId;
-      for (const t of tabs) {
-        const isSel = t.dataset.tab === tabId;
-        t.setAttribute('aria-selected', String(isSel));
-        t.toggleAttribute('focusgroupstart', isSel);
-      }
-      for (const p of panels) {
-        const isSel = p.dataset.panel === tabId;
-        if (isSel) {
-          p.removeAttribute('hidden');
-          p.setAttribute('tabindex', '0');
-        } else {
-          p.setAttribute('hidden', 'until-found');
-          p.removeAttribute('tabindex');
-        }
-      }
-      if (tabId === 'analytics') this.renderAnalytics();
-    };
-    this.activateTab = activate;
-
-    tabs.forEach((btn, idx) => {
-      btn.addEventListener('click', () => activate(btn.dataset.tab));
-      btn.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault();
-          const next = (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-          tabs[next].focus();
-          activate(tabs[next].dataset.tab);
-        }
-      });
-    });
-
-    panels.forEach((p) => p.addEventListener('beforematch', () => activate(p.dataset.panel)));
-
-    const themeBtn = document.getElementById('btn-theme');
-    const themeLabel = document.getElementById('theme-label');
-    themeBtn.addEventListener('click', () => {
-      const cur = document.documentElement.getAttribute('data-theme');
-      const isDark = cur === 'dark' || (!cur && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
-      themeLabel.textContent = isDark ? 'ダーク' : 'ライト';
-    });
-
-    const dlg = document.getElementById('dialog-sources');
-    document.getElementById('btn-sources').addEventListener('click', () => { if (!dlg.open) dlg.showModal(); });
-    document.getElementById('btn-close-sources').addEventListener('click', () => dlg.close());
-
-    const helpDlg = document.getElementById('dialog-help');
-    document.getElementById('btn-help')?.addEventListener('click', () => { if (helpDlg && !helpDlg.open) helpDlg.showModal(); });
-    document.getElementById('btn-close-help')?.addEventListener('click', () => helpDlg?.close());
-  }
-
-  setupDialogFallbacks() {
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      const outside = (e, dialog) => {
-        const r = dialog.getBoundingClientRect();
-        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      };
-      for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
-        let pressedOutside = false;
-        dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
-        dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
-      }
-    }
-  }
-
-  /* ===================== MAP VIEW ===================== */
-  bindMapControls() {
-    const sidebar = document.getElementById('map-sidebar');
-    const backdrop = document.getElementById('map-drawer-backdrop');
-    const setDrawer = (open) => {
-      sidebar.classList.toggle('open', open);
-      backdrop.classList.toggle('open', open);
-    };
-    document.getElementById('btn-open-drawer')?.addEventListener('click', () => setDrawer(true));
-    document.getElementById('btn-close-drawer')?.addEventListener('click', () => setDrawer(false));
-    backdrop?.addEventListener('click', () => setDrawer(false));
-
-    const switchLayer = (type) => {
-      this.layerType = type;
-      this.selectedId = null;
-      document.querySelectorAll('[data-layer-type]').forEach((b) => b.classList.toggle('active', b.dataset.layerType === type));
-      document.querySelectorAll('[data-mobile-layer]').forEach((b) => b.classList.toggle('btn-active', b.dataset.mobileLayer === type));
-      this.renderMap();
-      this.renderInspector();
-    };
-    this.switchLayer = switchLayer;
-
-    document.querySelectorAll('[data-layer-type]').forEach((btn) => btn.addEventListener('click', () => switchLayer(btn.dataset.layerType)));
-    document.querySelectorAll('[data-mobile-layer]').forEach((btn) => btn.addEventListener('click', () => switchLayer(btn.dataset.mobileLayer)));
-
-    const metricSel = document.getElementById('map-metric');
-    metricSel.addEventListener('change', () => {
-      this.metric = metricSel.value;
-      this.renderMap();
-    });
-
-    const wardBox = document.getElementById('map-ward-chips');
-    wardBox.innerHTML = `<button type="button" class="chip active" data-ward="ALL">全域</button>` +
-      WARDS.map((w) => `<button type="button" class="chip" data-ward="${w}"><span class="chip-dot" style="background:${WARD_COLORS[w]}"></span>${w}</button>`).join('');
-
-    wardBox.addEventListener('click', (e) => {
-      const btn = e.target.closest('.chip');
-      if (!btn) return;
-      this.selectedWard = btn.dataset.ward;
-      wardBox.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
-      if (this.selectedWard === 'ALL') this.resetZoom();
-      else {
-        const wf = this.bundle.wards.find((f) => f.properties.ward === this.selectedWard);
-        if (wf) this.zoomToFeature(wf, 1.35);
-      }
-      setDrawer(false);
-      this.renderMap();
-    });
-
-    const bindChk = (id, key) => {
-      const el = document.getElementById(id);
-      el.addEventListener('change', () => { this[key] = el.checked; this.renderMap(); });
-    };
-    bindChk('chk-wards', 'showWards');
-    bindChk('chk-railways', 'showRailways');
-    bindChk('chk-schools', 'showSchools');
-    bindChk('chk-labels', 'showLabels');
-    bindChk('chk-matched-pins', 'showMatchedPins');
-
-    const qForm = document.getElementById('map-quick-search-form');
-    const qInput = document.getElementById('map-quick-search');
-    const qRes = document.getElementById('map-quick-result');
-    qForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const val = qInput.value.trim();
-      if (!val) { qRes.innerHTML = ''; this.quickPin = null; this.renderMap(); return; }
-
-      const normQ = val.replace(/小$/, '小学校').replace(/中$/, '中学校');
-      const findSchool = (list) =>
-        list.find((f) => f.properties.name === normQ || f.properties.name === val) ||
-        list.find((f) => f.properties.name.startsWith(val) || f.properties.name.startsWith(normQ)) ||
-        list.find((f) => f.properties.name.includes(val));
-      const byElem = findSchool(this.bundle.elementary);
-      const byJhs = findSchool(this.bundle.junior_high);
-      if ((val.includes('小') || val.includes('中')) && (byElem || byJhs)) {
-        if (val.includes('中') && byJhs) {
-          this.focusDistrict('junior_high', byJhs.properties.id);
-          qRes.innerHTML = `<div class="rule-item"><strong>${escHtml(byJhs.properties.name)}</strong>（${escHtml(byJhs.properties.ward)}）にフォーカスしました</div>`;
-          setDrawer(false);
-          return;
-        }
-        if (byElem) {
-          this.focusDistrict('elementary', byElem.properties.id);
-          qRes.innerHTML = `<div class="rule-item"><strong>${escHtml(byElem.properties.name)}</strong>（${escHtml(byElem.properties.ward)}）にフォーカスしました</div>`;
-          setDrawer(false);
-          return;
-        }
-      }
-
-      const m = this.matcher.match(val, { provisional: this.provisionalMode });
-      if (m.status === 'UNMATCHED') {
-        qRes.innerHTML = `<div class="rule-item"><span class="pill pill-err">未一致</span> ${escHtml(m.reason)}</div>`;
-        this.quickPin = null;
-        this.renderMap();
-        return;
-      }
-      qRes.innerHTML = `
-        <div class="rule-item">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-            <strong>${escHtml(m.ward)} ${escHtml(m.town)}</strong>
-            ${statusBadgeHtml(m.status)}
-          </div>
-          <div>小学校区：<strong>${escHtml(m.elementaryCandidates.join(' / '))}</strong></div>
-          <div>中学校区：<strong>${escHtml(m.juniorHighCandidates.join(' / '))}</strong></div>
-          <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${escHtml(m.reason)}</div>
-        </div>`;
-
-      if (m.coord) this.quickPin = { lng: m.coord[0], lat: m.coord[1], label: `${m.ward}${m.town}` };
-      const targetFeat = this.layerType === 'elementary'
-        ? this.elemByName.get(m.elementary)
-        : this.jhsByName.get(m.juniorHigh);
-      if (targetFeat) {
-        this.selectedId = targetFeat.properties.id;
-        this.zoomToFeature(targetFeat, 2.5);
-        setDrawer(false);
-        this.renderMap();
-        this.renderInspector();
-      }
-    });
-
-    // Zoom, Pan & 2-Finger Touch Pinch on SVG
-    const svg = document.getElementById('sakai-map-svg');
-    document.getElementById('btn-zoom-in').addEventListener('click', () => this.zoomBy(0.72));
-    document.getElementById('btn-zoom-out').addEventListener('click', () => this.zoomBy(1.38));
-    document.getElementById('btn-zoom-reset').addEventListener('click', () => this.resetZoom());
-
-    svg.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const rect = svg.getBoundingClientRect();
-      this.zoomBy(e.deltaY < 0 ? 0.84 : 1.19, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
-    }, { passive: false });
-
-    svg.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
-      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.activePointers.size === 2) {
-        const pts = [...this.activePointers.values()];
-        this.pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        this.pinchStartVb = { ...this.vb };
-        this.isDragging = false;
-        this.dragMoved = true;
-        return;
-      }
-      this.isDragging = true;
-      this.dragMoved = false;
-      this.capturedPointerId = null;
-      this.dragStart = { x: e.clientX, y: e.clientY, vbx: this.vb.x, vby: this.vb.y };
-    });
-
-    svg.addEventListener('pointermove', (e) => {
-      if (this.activePointers.has(e.pointerId)) {
-        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      }
-      if (this.activePointers.size === 2 && this.pinchStartDist && this.pinchStartVb) {
-        const pts = [...this.activePointers.values()];
-        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        if (dist > 10) {
-          const factor = this.pinchStartDist / dist;
-          const newW = Math.max(this.svgW * 0.08, Math.min(this.svgW * 1.4, this.pinchStartVb.w * factor));
-          const newH = (newW / this.svgW) * this.svgH;
-          this.vb.x = this.pinchStartVb.x + (this.pinchStartVb.w - newW) * 0.5;
-          this.vb.y = this.pinchStartVb.y + (this.pinchStartVb.h - newH) * 0.5;
-          this.vb.w = newW;
-          this.vb.h = newH;
-          this.applyViewBox();
-        }
-        return;
-      }
-      if (!this.isDragging || !this.dragStart) return;
-      const dx = e.clientX - this.dragStart.x;
-      const dy = e.clientY - this.dragStart.y;
-      if (!this.dragMoved && Math.hypot(dx, dy) > 4) {
-        this.dragMoved = true;
-        this.capturedPointerId = e.pointerId;
-        svg.classList.add('dragging');
-        try { svg.setPointerCapture(e.pointerId); } catch {}
-      }
-      if (!this.dragMoved) return;
-      const rect = svg.getBoundingClientRect();
-      const scale = Math.max(this.vb.w / rect.width, this.vb.h / rect.height);
-      this.vb.x = this.dragStart.vbx - dx * scale;
-      this.vb.y = this.dragStart.vby - dy * scale;
-      this.applyViewBox();
-    });
-
-    const endDrag = (e) => {
-      this.activePointers.delete(e.pointerId);
-      if (this.activePointers.size < 2) {
-        this.pinchStartDist = null;
-        this.pinchStartVb = null;
-      }
-      if (!this.isDragging) return;
-      this.isDragging = false;
-      svg.classList.remove('dragging');
-      if (this.capturedPointerId != null) {
-        try { svg.releasePointerCapture(this.capturedPointerId); } catch {}
-        this.capturedPointerId = null;
-      }
-    };
-    svg.addEventListener('pointerup', endDrag);
-    svg.addEventListener('pointercancel', endDrag);
-  }
-
-  applyViewBox() {
-    const svg = document.getElementById('sakai-map-svg');
-    svg.setAttribute('viewBox', `${this.vb.x.toFixed(1)} ${this.vb.y.toFixed(1)} ${this.vb.w.toFixed(1)} ${this.vb.h.toFixed(1)}`);
-  }
-
-  zoomBy(factor, rx = 0.5, ry = 0.5) {
-    const newW = Math.max(this.svgW * 0.08, Math.min(this.svgW * 1.4, this.vb.w * factor));
-    const newH = (newW / this.svgW) * this.svgH;
-    this.vb.x += (this.vb.w - newW) * rx;
-    this.vb.y += (this.vb.h - newH) * ry;
-    this.vb.w = newW;
-    this.vb.h = newH;
-    this.applyViewBox();
-  }
-
-  resetZoom() {
-    this.vb = { x: 0, y: 0, w: this.svgW, h: this.svgH };
-    this.applyViewBox();
-  }
-
-  zoomToFeature(feature, padFactor = 2.0) {
-    const b = this.getFeatureBounds(feature);
-    const bw = Math.max(40, (b.maxX - b.minX) * padFactor);
-    const bh = Math.max(40, (b.maxY - b.minY) * padFactor);
-    const aspect = this.svgW / this.svgH;
-    let w = bw, h = bh;
-    if (w / h > aspect) h = w / aspect;
-    else w = h * aspect;
-    w = Math.min(this.svgW, w);
-    h = Math.min(this.svgH, h);
-    this.vb = { x: (b.minX + b.maxX) / 2 - w / 2, y: (b.minY + b.maxY) / 2 - h / 2, w, h };
-    this.applyViewBox();
-  }
-
-  focusDistrict(type, id) {
-    this.activateTab('map');
-    if (this.layerType !== type) {
-      this.layerType = type;
-      document.querySelectorAll('[data-layer-type]').forEach((b) => b.classList.toggle('active', b.dataset.layerType === type));
-      document.querySelectorAll('[data-mobile-layer]').forEach((b) => b.classList.toggle('btn-active', b.dataset.mobileLayer === type));
-    }
-    this.selectedWard = 'ALL';
-    document.querySelectorAll('#map-ward-chips .chip').forEach((c) => c.classList.toggle('active', c.dataset.ward === 'ALL'));
-    this.selectedId = id;
-    const feat = type === 'elementary' ? this.elemById.get(id) : this.jhsById.get(id);
-    if (feat) this.zoomToFeature(feat, 2.4);
-    this.renderMap();
-    this.renderInspector();
-  }
-
-  getMetricValue(props) {
-    const counts = this.layerType === 'elementary' ? this.batchCountsElem : this.batchCountsJhs;
-    if (this.metric === 'match_count') return counts.get(props.name) || 0;
-    if (this.metric === 'match_rate') {
-      const c = counts.get(props.name) || 0;
-      return props.pop_total > 0 ? (c / props.pop_total) * 10000 : 0;
-    }
-    if (this.metric === 'custom_value') {
-      return this.customMapValues.get(props.name) || 0;
-    }
-    return props[this.metric] ?? 0;
-  }
-
-  renderMap() {
-    const svg = document.getElementById('sakai-map-svg');
-    const features = this.layerType === 'elementary' ? this.bundle.elementary : this.bundle.junior_high;
-    const tooltip = document.getElementById('map-tooltip');
-
-    let minVal = Infinity, maxVal = -Infinity;
-    if (this.metric !== 'ward') {
-      for (const f of features) {
-        const v = this.getMetricValue(f.properties);
-        if (v < minVal) minVal = v;
-        if (v > maxVal) maxVal = v;
-      }
-      if (!Number.isFinite(minVal)) { minVal = 0; maxVal = 1; }
-      if (maxVal === minVal) maxVal = minVal + 1;
-    }
-
-    const paletteKey = {
-      pop_total: 'blue', age_6_11: 'teal', age_0_5: 'teal',
-      aging_rate: 'rose', density: 'amber',
-      match_count: 'violet', match_rate: 'violet', custom_value: 'teal',
-    }[this.metric] || 'blue';
-    const pal = PALETTES[paletteKey];
-
-    let html = '<g id="layer-districts">';
-    for (const f of features) {
-      const p = f.properties;
-      const d = this.geomToSvgPath(f.geometry);
-      let fill = '#cbd5e1', fillOpacity = 0.85;
-      if (this.metric === 'ward') {
-        fill = WARD_COLORS[p.ward] || '#94a3b8';
-        fillOpacity = 0.42;
-      } else {
-        const v = this.getMetricValue(p);
-        const t = (v - minVal) / (maxVal - minVal);
-        fill = ((this.metric.startsWith('match_') || this.metric === 'custom_value') && v === 0) ? '#e2e8f0' : rampColor(t, pal);
-        fillOpacity = 0.88;
-      }
-      const dimmed = this.selectedWard !== 'ALL' && p.ward !== this.selectedWard;
-      const selected = this.selectedId === p.id;
-      html += `<path class="district-path${dimmed ? ' dimmed' : ''}${selected ? ' selected' : ''}" data-id="${p.id}" d="${d}" fill="${fill}" fill-opacity="${fillOpacity}" stroke-width="1"></path>`;
-    }
-    html += '</g>';
-
-    if (this.showWards) {
-      html += '<g id="layer-wards">';
-      for (const wf of this.bundle.wards) html += `<path class="ward-outline" d="${this.geomToSvgPath(wf.geometry)}"></path>`;
-      html += '</g>';
-    }
-
-    if (this.showRailways) {
-      html += '<g id="layer-railways">';
-      for (const ln of this.bundle.railways.lines) {
-        let d = '';
-        for (let i = 0; i < ln.coords.length; i++) {
-          const [x, y] = this.project(ln.coords[i][0], ln.coords[i][1]);
-          d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-        }
-        html += `<path class="rail-line" d="${d}"></path>`;
-      }
-      for (const st of this.bundle.railways.stations) {
-        const [x, y] = this.project(st.lng, st.lat);
-        html += `<circle class="station-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" style="pointer-events:none;"></circle>`;
-        html += `<text x="${(x + 4).toFixed(1)}" y="${(y + 2).toFixed(1)}" fill="var(--text)" font-size="7.5" font-weight="600" style="pointer-events:none;paint-order:stroke;stroke:var(--surface);stroke-width:2px;opacity:0.84;">${escHtml(st.name)}</text>`;
-      }
-      html += '</g>';
-    }
-
-    if (this.showSchools) {
-      html += '<g id="layer-schools" style="pointer-events:none;">';
-      const pinColor = this.layerType === 'elementary' ? '#1d4ed8' : '#0f766e';
-      for (const f of features) {
-        const p = f.properties;
-        if (this.selectedWard !== 'ALL' && p.ward !== this.selectedWard) continue;
-        const [x, y] = this.project(p.lng, p.lat);
-        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.1" fill="${pinColor}" stroke="#ffffff" stroke-width="1.2"></circle>`;
-      }
-      html += '</g>';
-    }
-
-    if (this.showLabels) {
-      html += '<g id="layer-labels" style="pointer-events:none;">';
-      for (const f of features) {
-        const p = f.properties;
-        if (this.selectedWard !== 'ALL' && p.ward !== this.selectedWard) continue;
-        const [x, y] = this.project(p.centroid[0], p.centroid[1]);
-        const shortName = p.name.replace(/小学校$/, '小').replace(/中学校$/, '中');
-        const fs = this.layerType === 'elementary' ? 8.5 : 10.5;
-        html += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="var(--text)" font-size="${fs}" font-weight="700" style="paint-order:stroke;stroke:var(--surface);stroke-width:2.5px;">${escHtml(shortName)}</text>`;
-      }
-      html += '</g>';
-    }
-
-    if (this.showMatchedPins && this.batchResults.length > 0) {
-      html += '<g id="layer-matched-pins" style="pointer-events:none;">';
-      const byCoord = new Map();
-      for (const item of this.batchResults) {
-        if (!item.match.coord || !this._isCountableMatch(item.match)) continue;
-        const key = `${item.match.coord[0]},${item.match.coord[1]}`;
-        byCoord.set(key, { coord: item.match.coord, count: (byCoord.get(key)?.count || 0) + 1 });
-      }
-      for (const { coord, count } of byCoord.values()) {
-        const [x, y] = this.project(coord[0], coord[1]);
-        const r = Math.min(11, 3.8 + Math.sqrt(count) * 1.8);
-        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="#e11d48" fill-opacity="0.82" stroke="#ffffff" stroke-width="1.4"></circle>`;
-        if (count > 1) {
-          html += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-size="7.5" font-weight="800">${count}</text>`;
-        }
-      }
-      html += '</g>';
-    }
-
-    if (this.quickPin) {
-      const [x, y] = this.project(this.quickPin.lng, this.quickPin.lat);
-      html += `<g style="pointer-events:none;">
-        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="#f59e0b" fill-opacity="0.35"></circle>
-        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="#d97706" stroke="#ffffff" stroke-width="1.5"></circle>
-      </g>`;
-    }
-
-    svg.innerHTML = html;
-    this.applyViewBox();
-
-    const mapById = this.layerType === 'elementary' ? this.elemById : this.jhsById;
-    const stageRect = () => document.querySelector('.map-stage').getBoundingClientRect();
-
-    svg.querySelectorAll('.district-path').forEach((pathEl) => {
-      const feat = mapById.get(pathEl.dataset.id);
-      if (!feat) return;
-      const p = feat.properties;
-
-      pathEl.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'touch') return;
-        const mc = (this.layerType === 'elementary' ? this.batchCountsElem : this.batchCountsJhs).get(p.name) || 0;
-        const cv = this.customMapValues.get(p.name);
-        tooltip.innerHTML = `
-          <div class="map-tooltip-title">${escHtml(p.name)} <span style="font-weight:500;opacity:0.8;">(${escHtml(p.ward)})</span></div>
-          <div class="map-tooltip-grid">
-            <span>総人口</span><strong>${fmtNum(p.pop_total)}人</strong>
-            <span>小学生世代(6-11歳)</span><strong>${fmtNum(p.age_6_11)}人</strong>
-            <span>高齢化率</span><strong>${fmtDec(p.aging_rate)}%</strong>
-            <span>${this.layerType === 'elementary' ? '進学先中学' : '所属小学校'}</span><strong>${escHtml(this.layerType === 'elementary' ? p.jhs_str : p.elem_count + '校')}</strong>
-            ${this.batchResults.length > 0 ? `<span>読込データ件数</span><strong>${fmtNum(mc)}件</strong>` : ''}
-            ${this.metric === 'custom_value' && cv != null ? `<span>${escHtml(this.customMapLabel)}</span><strong>${fmtDec(cv, 1)}</strong>` : ''}
-          </div>`;
-        tooltip.classList.add('visible');
-      });
-
-      pathEl.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch') return;
-        const r = stageRect();
-        let left = e.clientX - r.left + 14;
-        let top = e.clientY - r.top + 14;
-        if (left + 265 > r.width) left = Math.max(8, e.clientX - r.left - 270);
-        if (top + 160 > r.height) top = Math.max(8, e.clientY - r.top - 160);
-        tooltip.style.left = `${left}px`;
-        tooltip.style.top = `${top}px`;
-      });
-
-      pathEl.addEventListener('pointerleave', () => tooltip.classList.remove('visible'));
-
-      pathEl.addEventListener('click', () => {
-        if (this.dragMoved) return;
-        this.selectedId = p.id;
-        this.renderMap();
-        this.renderInspector();
-        if (window.innerWidth <= 760) {
-          document.getElementById('map-inspector')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      });
-    });
-
-    this.renderLegend(minVal, maxVal, pal);
-  }
-
-  renderLegend(minVal, maxVal, pal) {
-    const el = document.getElementById('map-legend');
-    const metricLabels = {
-      ward: '行政区（7区色分け）',
-      pop_total: '総人口（令和8年10月末）',
-      age_6_11: '小学生世代人口（6〜11歳）',
-      age_0_5: '未就学児人口（0〜5歳）',
-      aging_rate: '高齢化率（65歳以上％）',
-      density: '人口密度（人/km²）',
-      match_count: '読込データ件数（件）',
-      match_rate: '人口1万人あたり件数',
-      custom_value: this.customMapLabel,
-    };
-
-    if (this.metric === 'ward') {
-      el.innerHTML = `<div class="legend-title">${metricLabels.ward}</div>` +
-        `<div style="display:flex;flex-wrap:wrap;gap:5px 9px;">` +
-        WARDS.map((w) => `<span style="display:inline-flex;align-items:center;gap:4px;"><span class="chip-dot" style="background:${WARD_COLORS[w]};opacity:0.75;"></span>${w}</span>`).join('') +
-        `</div>`;
-      return;
-    }
-
-    const grad = `linear-gradient(to right, ${pal.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`).join(', ')})`;
-    const fmt = (v) => this.metric === 'aging_rate' ? `${fmtDec(v)}%`
-      : ((this.metric === 'match_rate' || this.metric === 'custom_value') ? `${fmtDec(v, 1)}` : fmtNum(Math.round(v)));
-
-    el.innerHTML = `
-      <div class="legend-title">${escHtml(metricLabels[this.metric])}</div>
-      <div class="legend-bar" style="background:${grad};"></div>
-      <div class="legend-ticks">
-        <span>${fmt(minVal)}</span>
-        <span>${fmt((minVal + maxVal) / 2)}</span>
-        <span>${fmt(maxVal)}</span>
-      </div>`;
-  }
-
-  renderInspector() {
-    const box = document.getElementById('map-inspector');
-    if (!this.selectedId) {
-      const totalPop = this.bundle.elementary.reduce((s, f) => s + f.properties.pop_total, 0);
-      const totalKids = this.bundle.elementary.reduce((s, f) => s + f.properties.age_6_11, 0);
-      const totalPre = this.bundle.elementary.reduce((s, f) => s + f.properties.age_0_5, 0);
-      const totalSen = this.bundle.elementary.reduce((s, f) => s + f.properties.age_65_plus, 0);
-      box.innerHTML = `
-        <div class="inspector-empty">
-          <div style="font-weight:700;color:var(--text);margin-bottom:4px;">地図上の学区をクリック／タップ</div>
-          <div style="font-size:12px;">小学校区（92区）または中学校区（43区）を選択すると、人口統計・年齢構成・進学関係・公式町丁ルールを表示します。</div>
-        </div>
-        <div class="sidebar-section">
-          <div class="section-label">堺市全域サマリー（令和8年10月末）</div>
-          <div class="kpi-mini-grid">
-            <div class="kpi-mini"><div class="kpi-mini-label">総人口</div><div class="kpi-mini-val">${fmtNum(totalPop)}人</div></div>
-            <div class="kpi-mini"><div class="kpi-mini-label">学区数</div><div class="kpi-mini-val">小92 / 中43</div></div>
-            <div class="kpi-mini"><div class="kpi-mini-label">小学生世代(6-11歳)</div><div class="kpi-mini-val">${fmtNum(totalKids)}人</div></div>
-            <div class="kpi-mini"><div class="kpi-mini-label">未就学児(0-5歳)</div><div class="kpi-mini-val">${fmtNum(totalPre)}人</div></div>
-            <div class="kpi-mini"><div class="kpi-mini-label">高齢化率(65歳+)</div><div class="kpi-mini-val">${fmtDec((totalSen / totalPop) * 100)}%</div></div>
-            <div class="kpi-mini"><div class="kpi-mini-label">読込済データ</div><div class="kpi-mini-val">${fmtNum(this.batchResults.length)}件</div></div>
-          </div>
-        </div>`;
-      return;
-    }
-
-    const feat = this.layerType === 'elementary' ? this.elemById.get(this.selectedId) : this.jhsById.get(this.selectedId);
-    if (!feat) return;
-    const p = feat.properties;
-    const isElem = this.layerType === 'elementary';
-    const matchCnt = (isElem ? this.batchCountsElem : this.batchCountsJhs).get(p.name) || 0;
-    const tot = Math.max(1, p.pop_total);
-    const pct = (v) => ((v / tot) * 100).toFixed(1);
-
-    const ageSegments = [
-      { label: '0〜5歳（未就学）', val: p.age_0_5, color: '#06b6d4' },
-      { label: '6〜11歳（小学生）', val: p.age_6_11, color: '#2563eb' },
-      { label: '12〜14歳（中学生）', val: p.age_12_14, color: '#7c3aed' },
-      { label: '15〜64歳（生産年齢）', val: p.age_15_64, color: '#64748b' },
-      { label: '65歳以上（高齢者）', val: p.age_65_plus, color: '#e11d48' },
-    ];
-
-    const linksHtml = isElem
-      ? `<div class="sidebar-section">
-          <div class="section-label">進学先中学校区 ${p.jhs_split ? '（区域により分割）' : ''}</div>
-          <div>${p.jhs_notes.map((j) => {
-            const jf = this.jhsByName.get(j.jhs);
-            return `<button type="button" class="link-pill" data-jump-type="junior_high" data-jump-id="${jf?.properties.id || ''}">${escHtml(j.jhs)} ↗</button>` +
-              (j.note ? `<div class="rule-note" style="margin-bottom:4px;">${escHtml(j.note)}</div>` : '');
-          }).join('')}</div>
-        </div>`
-      : `<div class="sidebar-section">
-          <div class="section-label">所属小学校区（${p.elem_count}校）</div>
-          <div>${p.elem_notes.map((e) => {
-            const ef = this.elemByName.get(e.elem);
-            return `<button type="button" class="link-pill" data-jump-type="elementary" data-jump-id="${ef?.properties.id || ''}">${escHtml(e.elem)} ↗</button>` +
-              (e.note ? `<div class="rule-note" style="margin-bottom:4px;">${escHtml(e.note)}</div>` : '');
-          }).join('')}</div>
-          ${p.pop_estimated_split ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">※複数中学に分割される小学校区はe-Stat小地域人口比率で按分集計しています。</div>` : ''}
-        </div>`;
-
-    const rulesHtml = (isElem && p.rules) ? `
-      <div class="sidebar-section">
-        <div class="section-label">公式通学区域 町丁一覧（${p.rules.length}件）</div>
-        <div class="rule-list">
-          ${p.rules.map((r) => `<div class="rule-item"><strong>${escHtml(r.ward)} ${escHtml(r.town)}</strong>${r.note ? `<div class="rule-note">${escHtml(r.note)}</div>` : ''}</div>`).join('')}
-        </div>
-      </div>` : '';
-
-    const kyokaHits = this.bundle.kyoka_rules.filter((k) =>
-      isElem ? (k.designated_elem === p.name || k.permitted_elem === p.name) : (k.designated_jhs === p.name || k.permitted_jhs === p.name)
-    );
-    const kyokaHtml = kyokaHits.length > 0 ? `
-      <div class="sidebar-section">
-        <div class="section-label">関連する指定校変更許可区域（${kyokaHits.length}件）</div>
-        <div class="rule-list">
-          ${kyokaHits.map((k) => `<div class="rule-item"><strong>${escHtml(k.ward)} ${escHtml(k.town_raw)}</strong> ${k.note ? `<span style="color:var(--text-muted)">(${escHtml(k.note)})</span>` : ''}<div style="font-size:11.5px;margin-top:2px;">指定：${escHtml(k.designated_elem || '—')} / ${escHtml(k.designated_jhs || '—')} → 許可：<strong>${escHtml(k.permitted_elem || '—')} / ${escHtml(k.permitted_jhs || '—')}</strong></div></div>`).join('')}
-        </div>
-      </div>` : '';
-
-    box.innerHTML = `
-      <div class="insp-header">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span class="insp-ward-pill"><span class="chip-dot" style="background:${WARD_COLORS[p.ward]}"></span>${escHtml(p.ward)} ・ ${isElem ? '小学校区' : '中学校区'}</span>
-          <button type="button" class="btn btn-sm" id="btn-insp-zoom">ズーム</button>
-        </div>
-        <h2 class="insp-title">${escHtml(p.name)}</h2>
-        ${p.address ? `<div style="font-size:12px;color:var(--text-muted);">〒${escHtml(p.postal)} ${escHtml(p.address)}</div>` : ''}
-      </div>
-
-      <div class="kpi-mini-grid">
-        <div class="kpi-mini"><div class="kpi-mini-label">総人口（R8.10）</div><div class="kpi-mini-val">${fmtNum(p.pop_total)}人</div></div>
-        <div class="kpi-mini"><div class="kpi-mini-label">面積 / 人口密度</div><div class="kpi-mini-val" style="font-size:14px;">${fmtDec(p.area_km2, 2)}km²<br><span style="font-weight:600;color:var(--text-muted);font-size:11.5px;">${fmtNum(Math.round(p.density))}人/km²</span></div></div>
-        <div class="kpi-mini"><div class="kpi-mini-label">小学生世代(6-11歳)</div><div class="kpi-mini-val">${fmtNum(p.age_6_11)}人</div></div>
-        <div class="kpi-mini"><div class="kpi-mini-label">高齢化率(65歳+)</div><div class="kpi-mini-val">${fmtDec(p.aging_rate)}%</div></div>
-        ${this.batchResults.length > 0 ? `
-          <div class="kpi-mini" style="grid-column:1/-1;background:var(--primary-soft);border-color:var(--primary);">
-            <div class="kpi-mini-label" style="color:var(--primary);">読込データ件数 / 人口1万人あたり</div>
-            <div class="kpi-mini-val" style="color:var(--primary);">${fmtNum(matchCnt)}件 <span style="font-size:12.5px;font-weight:600;">(${fmtDec(p.pop_total > 0 ? (matchCnt / p.pop_total) * 10000 : 0, 2)}件/万人)</span></div>
-          </div>` : ''}
-      </div>
-
-      <div class="sidebar-section">
-        <div class="section-label">年齢階層別 人口構成（男 ${fmtNum(p.pop_male)} / 女 ${fmtNum(p.pop_female)}）</div>
-        <div class="age-bar-track">
-          ${ageSegments.map((s) => `<div style="width:${pct(s.val)}%;background:${s.color};" title="${s.label}: ${fmtNum(s.val)}人 (${pct(s.val)}%)"></div>`).join('')}
-        </div>
-        <div class="age-legend">
-          ${ageSegments.map((s) => `<div><span class="age-dot" style="background:${s.color}"></span>${s.label}</div><div style="text-align:right;font-weight:700;">${fmtNum(s.val)}人</div><div style="text-align:right;color:var(--text-muted);">${pct(s.val)}%</div>`).join('')}
-        </div>
-      </div>
-
-      ${linksHtml}
-      ${rulesHtml}
-      ${kyokaHtml}
-
-      <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12px;">
-        ${p.tel ? `<span style="color:var(--text-muted);">TEL: ${escHtml(p.tel)}</span>` : ''}
-        ${p.url ? `<a href="${escHtml(p.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:600;">公式HP ↗</a>` : ''}
-      </div>`;
-
-    document.getElementById('btn-insp-zoom')?.addEventListener('click', () => this.zoomToFeature(feat, 2.2));
-    box.querySelectorAll('[data-jump-type]').forEach((btn) => {
-      btn.addEventListener('click', () => { if (btn.dataset.jumpId) this.focusDistrict(btn.dataset.jumpType, btn.dataset.jumpId); });
-    });
-  }
-
-  /* ===================== DATABASE VIEW ===================== */
-  bindDatabaseControls() {
-    document.querySelectorAll('[data-db-view]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.dbView = btn.dataset.dbView;
-        document.querySelectorAll('[data-db-view]').forEach((b) => b.classList.toggle('btn-active', b === btn));
-        this.renderDatabaseTable();
-      });
-    });
-    document.getElementById('db-ward-filter').addEventListener('change', (e) => { this.dbWard = e.target.value; this.renderDatabaseTable(); });
-    document.getElementById('db-search').addEventListener('input', (e) => { this.dbQuery = e.target.value.trim(); this.renderDatabaseTable(); });
-    document.getElementById('btn-db-export').addEventListener('click', () => this.exportCurrentDatabase());
-  }
-
-  getFilteredDbRows() {
-    const q = this.dbQuery.toLowerCase();
-    const w = this.dbWard;
-    if (this.dbView === 'elementary') {
-      return this.bundle.elementary.map((f) => f.properties).filter((p) => (w === 'ALL' || p.ward === w) && (!q || `${p.name} ${p.ward} ${p.jhs_str} ${p.address}`.toLowerCase().includes(q)));
-    }
-    if (this.dbView === 'junior_high') {
-      return this.bundle.junior_high.map((f) => f.properties).filter((p) => (w === 'ALL' || p.ward === w) && (!q || `${p.name} ${p.ward} ${p.elem_list.join(' ')} ${p.address}`.toLowerCase().includes(q)));
-    }
-    if (this.dbView === 'rules') {
-      return this.bundle.elem_rules.filter((r) => (w === 'ALL' || r.area_ward === w || r.school_ward === w) && (!q || `${r.school} ${r.area_ward} ${r.town_raw} ${r.note}`.toLowerCase().includes(q)));
-    }
-    return this.bundle.kyoka_rules.filter((k) => (w === 'ALL' || k.ward === w) && (!q || `${k.ward} ${k.town_raw} ${k.note} ${k.designated_elem} ${k.permitted_elem} ${k.designated_jhs} ${k.permitted_jhs}`.toLowerCase().includes(q)));
-  }
-
-  renderDatabaseTable() {
-    const rows = this.getFilteredDbRows();
-    const table = document.getElementById('db-table');
-    const caption = document.getElementById('db-table-caption');
-    const thead = table.tHead;
-    const tbody = table.tBodies[0];
-
-    let cols = [], bodyHtml = '';
-    if (this.dbView === 'elementary') {
-      caption.textContent = `堺市立小学校区マスタデータベース（${rows.length} / ${this.bundle.elementary.length}校・令和8年10月末人口）`;
-      cols = [
-        { label: '区', type: 'text' }, { label: '小学校名', type: 'text' }, { label: '進学先中学校', type: 'text' },
-        { label: '総人口', type: 'number' }, { label: '0-5歳', type: 'number' }, { label: '6-11歳', type: 'number' },
-        { label: '12-14歳', type: 'number' }, { label: '高齢化率', type: 'number' }, { label: '面積(km²)', type: 'number' },
-        { label: '人口密度', type: 'number' }, { label: '突合件数', type: 'number' },
-      ];
-      bodyHtml = rows.map((p) => {
-        const mc = this.batchCountsElem.get(p.name) || 0;
-        return `<tr class="clickable" data-jump-type="elementary" data-jump-id="${p.id}">
-          <td><span class="chip-dot" style="display:inline-block;background:${WARD_COLORS[p.ward]};margin-right:5px;"></span>${escHtml(p.ward)}</td>
-          <td><strong>${escHtml(p.name)}</strong></td>
-          <td>${escHtml(p.jhs_str)}</td>
-          <td class="num" data-value="${p.pop_total}">${fmtNum(p.pop_total)}</td>
-          <td class="num" data-value="${p.age_0_5}">${fmtNum(p.age_0_5)}</td>
-          <td class="num" data-value="${p.age_6_11}">${fmtNum(p.age_6_11)}</td>
-          <td class="num" data-value="${p.age_12_14}">${fmtNum(p.age_12_14)}</td>
-          <td class="num" data-value="${p.aging_rate}">${fmtDec(p.aging_rate)}%</td>
-          <td class="num" data-value="${p.area_km2}">${fmtDec(p.area_km2, 2)}</td>
-          <td class="num" data-value="${p.density}">${fmtNum(Math.round(p.density))}</td>
-          <td class="num" data-value="${mc}">${mc > 0 ? `<strong>${fmtNum(mc)}</strong>` : '0'}</td>
-        </tr>`;
-      }).join('');
-    } else if (this.dbView === 'junior_high') {
-      caption.textContent = `堺市立中学校区マスタデータベース（${rows.length} / ${this.bundle.junior_high.length}校）`;
-      cols = [
-        { label: '区', type: 'text' }, { label: '中学校名', type: 'text' }, { label: '所属小学校区', type: 'text' },
-        { label: '校数', type: 'number' }, { label: '総人口', type: 'number' }, { label: '6-11歳', type: 'number' },
-        { label: '12-14歳', type: 'number' }, { label: '高齢化率', type: 'number' }, { label: '面積(km²)', type: 'number' },
-        { label: '突合件数', type: 'number' },
-      ];
-      bodyHtml = rows.map((p) => {
-        const mc = this.batchCountsJhs.get(p.name) || 0;
-        return `<tr class="clickable" data-jump-type="junior_high" data-jump-id="${p.id}">
-          <td><span class="chip-dot" style="display:inline-block;background:${WARD_COLORS[p.ward]};margin-right:5px;"></span>${escHtml(p.ward)}</td>
-          <td><strong>${escHtml(p.name)}</strong></td>
-          <td style="max-width:260px;">${escHtml(p.elem_list.map((n) => n.replace(/小学校$/, '小')).join('・'))}</td>
-          <td class="num" data-value="${p.elem_count}">${p.elem_count}</td>
-          <td class="num" data-value="${p.pop_total}">${fmtNum(p.pop_total)}</td>
-          <td class="num" data-value="${p.age_6_11}">${fmtNum(p.age_6_11)}</td>
-          <td class="num" data-value="${p.age_12_14}">${fmtNum(p.age_12_14)}</td>
-          <td class="num" data-value="${p.aging_rate}">${fmtDec(p.aging_rate)}%</td>
-          <td class="num" data-value="${p.area_km2}">${fmtDec(p.area_km2, 2)}</td>
-          <td class="num" data-value="${mc}">${mc > 0 ? `<strong>${fmtNum(mc)}</strong>` : '0'}</td>
-        </tr>`;
-      }).join('');
-    } else if (this.dbView === 'rules') {
-      caption.textContent = `堺市公式 町丁・通学区域ルール一覧（${rows.length} / ${this.bundle.elem_rules.length}件）`;
-      cols = [
-        { label: '対象区', type: 'text' }, { label: '町丁名（公式表記）', type: 'text' },
-        { label: '指定小学校', type: 'text' }, { label: '進学先中学校', type: 'text' }, { label: '公式備考（番地・道路境界等）', type: 'text' },
-      ];
-      bodyHtml = rows.map((r) => {
-        const ef = this.elemByName.get(r.school);
-        return `<tr class="clickable" data-jump-type="elementary" data-jump-id="${ef?.properties.id || ''}">
-          <td>${escHtml(r.area_ward)}</td>
-          <td><strong>${escHtml(r.town_raw)}</strong></td>
-          <td>${escHtml(r.school)}</td>
-          <td>${escHtml(ef?.properties.jhs_str || '')}</td>
-          <td style="font-size:12px;color:var(--text-muted);max-width:380px;">${escHtml(r.note || '—')}</td>
-        </tr>`;
-      }).join('');
-    } else {
-      caption.textContent = `堺市公式 指定校変更許可区域表（${rows.length} / ${this.bundle.kyoka_rules.length}件）`;
-      cols = [
-        { label: '区', type: 'text' }, { label: '町名', type: 'text' }, { label: '備考', type: 'text' },
-        { label: '指定小学校', type: 'text' }, { label: '指定中学校', type: 'text' }, { label: '許可小学校', type: 'text' }, { label: '許可中学校', type: 'text' },
-      ];
-      bodyHtml = rows.map((k) => {
-        const ef = this.elemByName.get(k.designated_elem);
-        return `<tr class="clickable" data-jump-type="elementary" data-jump-id="${ef?.properties.id || ''}">
-          <td>${escHtml(k.ward)}</td>
-          <td><strong>${escHtml(k.town_raw)}</strong></td>
-          <td>${escHtml(k.note || '全域')}</td>
-          <td>${escHtml(k.designated_elem || '—')}</td>
-          <td>${escHtml(k.designated_jhs || '—')}</td>
-          <td><strong>${escHtml(k.permitted_elem || '—')}</strong></td>
-          <td><strong>${escHtml(k.permitted_jhs || '—')}</strong></td>
-        </tr>`;
-      }).join('');
-    }
-
-    thead.innerHTML = `<tr>${cols.map((c) => `<th scope="col" data-type="${c.type}"><button type="button" aria-description="ソート可能"><span>${escHtml(c.label)}</span><span class="sort-icon" aria-hidden="true"></span></button></th>`).join('')}</tr>`;
-    tbody.innerHTML = bodyHtml || `<tr><td colspan="${cols.length}" style="text-align:center;padding:24px;color:var(--text-muted);">条件に一致するデータがありません</td></tr>`;
-    this.wireSortableTable(table, document.getElementById('db-sort-status'));
-    tbody.querySelectorAll('tr[data-jump-id]').forEach((tr) => tr.addEventListener('click', () => {
-      if (tr.dataset.jumpId) this.focusDistrict(tr.dataset.jumpType, tr.dataset.jumpId);
-    }));
-  }
-
-  wireSortableTable(table, statusEl) {
-    const tbody = table.tBodies[0];
-    table.tHead.querySelectorAll('button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const th = btn.closest('th');
-        const dir = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
-        for (const h of table.tHead.rows[0].cells) h.removeAttribute('aria-sort');
-        th.setAttribute('aria-sort', dir);
-
-        const idx = th.cellIndex;
-        const type = th.dataset.type || 'text';
-        const factor = dir === 'ascending' ? 1 : -1;
-        const rows = [...tbody.rows].map((row) => ({
-          row,
-          val: row.cells[idx]?.dataset.value ?? row.cells[idx]?.textContent.trim() ?? '',
-        }));
-        rows.sort((a, b) => factor * (type === 'number' ? (Number(a.val) || 0) - (Number(b.val) || 0) : collator.compare(a.val, b.val)));
-        for (const { row } of rows) {
-          if (typeof tbody.moveBefore === 'function') tbody.moveBefore(row, null);
-          else tbody.appendChild(row);
-        }
-        if (statusEl) statusEl.textContent = `${btn.textContent.trim()}で${dir === 'ascending' ? '昇順' : '降順'}に並べ替えました（${rows.length}件）`;
-      });
-    });
-  }
-
-  exportCurrentDatabase() {
-    const rows = this.getFilteredDbRows();
-    if (this.dbView === 'elementary') {
-      downloadCsv('sakai_elementary_districts.csv',
-        ['ID', '区', '小学校名', '進学先中学校', '総人口_R810', '男', '女', '0-5歳', '6-11歳', '12-14歳', '15-64歳', '65歳以上', '高齢化率%', '面積km2', '人口密度', '突合件数', '住所', '電話', 'URL'],
-        rows.map((p) => [p.id, p.ward, p.name, p.jhs_str, p.pop_total, p.pop_male, p.pop_female, p.age_0_5, p.age_6_11, p.age_12_14, p.age_15_64, p.age_65_plus, p.aging_rate, p.area_km2, p.density, this.batchCountsElem.get(p.name) || 0, p.address, p.tel, p.url])
-      );
-    } else if (this.dbView === 'junior_high') {
-      downloadCsv('sakai_junior_high_districts.csv',
-        ['ID', '区', '中学校名', '所属小学校区', '校数', '総人口_R810', '6-11歳', '12-14歳', '高齢化率%', '面積km2', '突合件数', '住所', '電話', 'URL'],
-        rows.map((p) => [p.id, p.ward, p.name, p.elem_list.join(' / '), p.elem_count, p.pop_total, p.age_6_11, p.age_12_14, p.aging_rate, p.area_km2, this.batchCountsJhs.get(p.name) || 0, p.address, p.tel, p.url])
-      );
-    } else if (this.dbView === 'rules') {
-      downloadCsv('sakai_school_address_rules.csv',
-        ['対象区', '町丁名', '指定小学校', '進学先中学校', '公式備考'],
-        rows.map((r) => [r.area_ward, r.town_raw, r.school, this.elemByName.get(r.school)?.properties.jhs_str || '', r.note])
-      );
-    } else {
-      downloadCsv('sakai_kyoka_areas.csv',
-        ['区', '町名', '備考', '指定小学校', '指定中学校', '許可小学校', '許可中学校'],
-        rows.map((k) => [k.ward, k.town_raw, k.note, k.designated_elem, k.designated_jhs, k.permitted_elem, k.permitted_jhs])
-      );
-    }
-  }
-
-  /* ===================== ADDRESS MATCHER VIEW ===================== */
-  _isCountableMatch(m) {
-    if (m.status === 'UNMATCHED') return false;
-    if (m.status === 'NEEDS_REVIEW' && !this.provisionalMode) return false;
-    return Boolean(m.elementary);
-  }
-
-  bindMatcherControls() {
-    const provChk = document.getElementById('chk-provisional-mode');
-
-    provChk.addEventListener('change', () => {
-      this.provisionalMode = provChk.checked;
-      if (this.batchRaw) this.executeBatchMatch();
-    });
-
-    const fileInput = document.getElementById('csv-file-input');
-    const dropzone = document.getElementById('csv-dropzone');
-    const pasteArea = document.getElementById('csv-paste-area');
-    const colSelect = document.getElementById('csv-addr-col');
-
-    const loadCsvText = (text) => {
-      const parsed = parseDelimitedText(text);
-      if (parsed.headers.length === 0 || parsed.rows.length === 0) return;
-      this.batchRaw = parsed;
-
-      let bestCol = parsed.headers.findIndex((h) => /住所|所在地|address|addr|町名|場所/i.test(h));
-      if (bestCol < 0) {
-        let bestScore = -1;
-        bestCol = 0;
-        for (let c = 0; c < parsed.headers.length; c++) {
-          let score = 0;
-          for (const r of parsed.rows.slice(0, 15)) if (/(堺|区|町|丁|台)/.test(r[c] || '')) score++;
-          if (score > bestScore) { bestScore = score; bestCol = c; }
-        }
-      }
-      this.batchAddrCol = bestCol;
-      colSelect.innerHTML = parsed.headers.map((h, i) => `<option value="${i}" ${i === bestCol ? 'selected' : ''}>${escHtml(h || `列${i + 1}`)}</option>`).join('');
-      document.getElementById('batch-col-row').hidden = false;
-
-      // Populate custom analytics builder CSV column selectors
-      this.populateBuilderCsvColumns(parsed);
-      this.executeBatchMatch();
-    };
-
-    const readFileSmart = (file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const buf = new Uint8Array(reader.result);
-        let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
-        if ((text.match(/\uFFFD/g) || []).length > 3) {
-          try { text = new TextDecoder('shift-jis').decode(buf); } catch {}
-        }
-        pasteArea.value = text;
-        loadCsvText(text);
-      };
-      reader.readAsArrayBuffer(file);
-    };
-
-    dropzone.addEventListener('click', () => fileInput.click());
-    dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
-    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-    dropzone.addEventListener('drop', (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); if (e.dataTransfer.files[0]) readFileSmart(e.dataTransfer.files[0]); });
-    fileInput.addEventListener('change', () => { if (fileInput.files[0]) readFileSmart(fileInput.files[0]); });
-
-    document.getElementById('btn-run-paste').addEventListener('click', () => loadCsvText(pasteArea.value));
-    document.getElementById('btn-load-sample-csv').addEventListener('click', () => {
-      pasteArea.value = SAMPLE_ADDRESSES_CSV;
-      loadCsvText(SAMPLE_ADDRESSES_CSV);
-    });
-    colSelect.addEventListener('change', () => { this.batchAddrCol = Number(colSelect.value); this.executeBatchMatch(); });
-
-    document.querySelectorAll('[data-batch-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.batchSubTab = btn.dataset.batchTab;
-        document.querySelectorAll('[data-batch-tab]').forEach((b) => b.classList.toggle('btn-active', b === btn));
-        this.renderBatchResults();
-      });
-    });
-
-    document.getElementById('btn-apply-to-map').addEventListener('click', () => {
-      this.metric = 'match_count';
-      document.getElementById('map-metric').value = 'match_count';
-      this.activateTab('map');
-      this.resetZoom();
-      this.renderMap();
-      this.renderInspector();
-    });
-
-    document.getElementById('btn-goto-builder').addEventListener('click', () => {
-      this.activateTab('analytics');
-      this.renderAnalytics();
-    });
-
-    document.getElementById('btn-export-match-detail').addEventListener('click', () => {
-      if (!this.batchRaw || this.batchResults.length === 0) return;
-      const headers = [...this.batchRaw.headers, '突合ステータス', '仮割当フラグ', '判定区', '判定町丁', '番地・街区', '小学校区', '小学校区候補', '中学校区', '中学校区候補', '指定校変更許可', '判定根拠', '公式備考'];
-      const rows = this.batchResults.map(({ row, match }) => [
-        ...this.batchRaw.headers.map((_, i) => row[i] ?? ''),
-        match.status,
-        match.isProvisional ? '仮割当' : '',
-        match.ward, match.town, match.banchi,
-        match.elementary, match.elementaryCandidates.join(' / '),
-        match.juniorHigh, match.juniorHighCandidates.join(' / '),
-        match.kyoka.map((k) => `${k.permittedElem || ''}/${k.permittedJhs || ''}`).join('・'),
-        match.reason, match.officialNotes,
-      ]);
-      downloadCsv('sakai_address_matched_detail.csv', headers, rows);
-    });
-
-    document.getElementById('btn-export-match-agg').addEventListener('click', () => {
-      if (this.batchResults.length === 0) return;
-      const isJhs = this.batchSubTab === 'agg_jhs';
-      const list = isJhs ? this.bundle.junior_high : this.bundle.elementary;
-      const counts = isJhs ? this.batchCountsJhs : this.batchCountsElem;
-      const totalMatched = [...counts.values()].reduce((a, b) => a + b, 0);
-      downloadCsv(
-        isJhs ? 'sakai_jhs_district_summary.csv' : 'sakai_elem_district_summary.csv',
-        ['区', isJhs ? '中学校区' : '小学校区', '突合件数', '構成比%', '総人口_R810', '小学生世代(6-11歳)', '高齢化率%', '人口1万人あたり件数', '小学生100人あたり件数'],
-        list.map((f) => {
-          const p = f.properties;
-          const cnt = counts.get(p.name) || 0;
-          return [p.ward, p.name, cnt, totalMatched > 0 ? ((cnt / totalMatched) * 100).toFixed(2) : '0.00', p.pop_total, p.age_6_11, p.aging_rate, p.pop_total > 0 ? ((cnt / p.pop_total) * 10000).toFixed(2) : '0.00', p.age_6_11 > 0 ? ((cnt / p.age_6_11) * 100).toFixed(2) : '0.00'];
-        })
-      );
-    });
-  }
-
-  executeBatchMatch() {
-    if (!this.batchRaw) return;
-    this.batchCountsElem = new Map();
-    this.batchCountsJhs = new Map();
-    this.batchResults = this.batchRaw.rows.map((row) => {
-      const addr = row[this.batchAddrCol] || '';
-      const match = this.matcher.match(addr, { provisional: this.provisionalMode });
-      if (this._isCountableMatch(match)) {
-        if (match.elementary) this.batchCountsElem.set(match.elementary, (this.batchCountsElem.get(match.elementary) || 0) + 1);
-        if (match.juniorHigh) this.batchCountsJhs.set(match.juniorHigh, (this.batchCountsJhs.get(match.juniorHigh) || 0) + 1);
-      }
-      return { row, match };
-    });
-
-    const badge = document.getElementById('tab-match-count');
-    badge.textContent = String(this.batchResults.length);
-    badge.hidden = false;
-
-    this.renderBatchResults();
-    this.renderMap();
-    this.renderDatabaseTable();
-    this.renderAnalytics();
-  }
-
-  renderBatchResults() {
-    const outSection = document.getElementById('batch-results-area');
-    const emptyGuide = document.getElementById('batch-empty-guide');
-    if (this.batchResults.length === 0) {
-      outSection.hidden = true;
-      if (emptyGuide) emptyGuide.hidden = false;
-      return;
-    }
-    outSection.hidden = false;
-    if (emptyGuide) emptyGuide.hidden = true;
-
-    const total = this.batchResults.length;
-    const cExact = this.batchResults.filter((x) => x.match.status === 'MATCHED').length;
-    const cBanchi = this.batchResults.filter((x) => x.match.status === 'MATCHED_BANCHI').length;
-    const cGeo = this.batchResults.filter((x) => x.match.status === 'MATCHED_GEO').length;
-    const cProv = this.batchResults.filter((x) => x.match.status === 'PROVISIONAL').length;
-    const cRev = this.batchResults.filter((x) => x.match.status === 'NEEDS_REVIEW').length;
-    const cUnm = this.batchResults.filter((x) => x.match.status === 'UNMATCHED').length;
-    const confirmed = cExact + cBanchi + cGeo;
-    const countable = total - cUnm - (this.provisionalMode ? 0 : cRev);
-
-    document.getElementById('batch-kpi-cards').innerHTML = `
-      <div class="kpi-card"><div class="kpi-card-label">集計対象 / 総件数</div><div class="kpi-card-value">${fmtNum(countable)}<span style="font-size:13px;font-weight:600;color:var(--text-muted);">/${total}</span></div><div class="kpi-card-sub">集計反映率 ${fmtDec((countable / total) * 100)}%</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">校区確定</div><div class="kpi-card-value" style="color:var(--primary);">${fmtNum(confirmed)}</div><div class="kpi-card-sub">町丁${cExact}・番地${cBanchi}・境界${cGeo}</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">${this.provisionalMode ? '仮割当（主学区）' : '要確認（未集計）'}</div><div class="kpi-card-value" style="color:var(--amber);">${fmtNum(this.provisionalMode ? cProv : cRev)}</div><div class="kpi-card-sub">${this.provisionalMode ? '統計集計に含む' : '厳密判定'}</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">対象外・未一致</div><div class="kpi-card-value" style="color:var(--danger);">${fmtNum(cUnm)}</div><div class="kpi-card-sub">堺市外など</div></div>
-    `;
-
-    const table = document.getElementById('batch-table');
-    const caption = document.getElementById('batch-table-caption');
-    const thead = table.tHead;
-    const tbody = table.tBodies[0];
-
-    if (this.batchSubTab === 'detail') {
-      caption.textContent = `住所突合 明細結果（全${total}件・行クリックで地図へフォーカス）`;
-      const cols = [
-        { label: '#', type: 'number' }, { label: '入力住所', type: 'text' }, { label: 'ステータス', type: 'text' },
-        { label: '区・町丁', type: 'text' }, { label: '小学校区', type: 'text' }, { label: '中学校区', type: 'text' },
-        { label: '判定根拠', type: 'text' },
-      ];
-      thead.innerHTML = `<tr>${cols.map((c) => `<th scope="col" data-type="${c.type}"><button type="button" aria-description="ソート可能"><span>${c.label}</span><span class="sort-icon" aria-hidden="true"></span></button></th>`).join('')}</tr>`;
-      tbody.innerHTML = this.batchResults.map(({ row, match }, i) => {
-        const ef = this.elemByName.get(match.elementary);
-        return `<tr class="${ef ? 'clickable' : ''}" data-jump-type="elementary" data-jump-id="${ef?.properties.id || ''}">
-          <td class="num" data-value="${i + 1}">${i + 1}</td>
-          <td>${escHtml(row[this.batchAddrCol] || '')}</td>
-          <td>${statusBadgeHtml(match.status)}</td>
-          <td>${escHtml(match.ward)} ${escHtml(match.town)}</td>
-          <td><strong>${escHtml(match.elementaryCandidates.join(' / ') || '—')}</strong></td>
-          <td>${escHtml(match.juniorHighCandidates.join(' / ') || '—')}</td>
-          <td style="font-size:12px;color:var(--text-muted);max-width:290px;">${escHtml(match.reason)}</td>
-        </tr>`;
-      }).join('');
-    } else {
-      const isJhs = this.batchSubTab === 'agg_jhs';
-      const list = isJhs ? this.bundle.junior_high : this.bundle.elementary;
-      const counts = isJhs ? this.batchCountsJhs : this.batchCountsElem;
-      const totalMatched = [...counts.values()].reduce((a, b) => a + b, 0);
-      const aggRows = list.map((f) => ({ p: f.properties, cnt: counts.get(f.properties.name) || 0 })).filter((x) => x.cnt > 0).sort((a, b) => b.cnt - a.cnt);
-
-      caption.textContent = `${isJhs ? '中学校区' : '小学校区'}別 集計統計テーブル（該当${aggRows.length}学区 / 計${totalMatched}件）`;
-      const cols = [
-        { label: '区', type: 'text' }, { label: isJhs ? '中学校区' : '小学校区', type: 'text' },
-        { label: '突合件数', type: 'number' }, { label: '構成比', type: 'number' },
-        { label: '総人口', type: 'number' }, { label: '1万人あたり', type: 'number' }, { label: '小学生100人比', type: 'number' },
-      ];
-      thead.innerHTML = `<tr>${cols.map((c) => `<th scope="col" data-type="${c.type}"><button type="button" aria-description="ソート可能"><span>${c.label}</span><span class="sort-icon" aria-hidden="true"></span></button></th>`).join('')}</tr>`;
-      tbody.innerHTML = aggRows.map(({ p, cnt }) => {
-        const share = totalMatched > 0 ? (cnt / totalMatched) * 100 : 0;
-        const per10k = p.pop_total > 0 ? (cnt / p.pop_total) * 10000 : 0;
-        const per100kids = p.age_6_11 > 0 ? (cnt / p.age_6_11) * 100 : 0;
-        return `<tr class="clickable" data-jump-type="${isJhs ? 'junior_high' : 'elementary'}" data-jump-id="${p.id}">
-          <td>${escHtml(p.ward)}</td>
-          <td><strong>${escHtml(p.name)}</strong></td>
-          <td class="num" data-value="${cnt}"><strong>${fmtNum(cnt)}件</strong></td>
-          <td class="num" data-value="${share}">${fmtDec(share)}%</td>
-          <td class="num" data-value="${p.pop_total}">${fmtNum(p.pop_total)}</td>
-          <td class="num" data-value="${per10k}">${fmtDec(per10k, 2)}</td>
-          <td class="num" data-value="${per100kids}">${fmtDec(per100kids, 2)}</td>
-        </tr>`;
-      }).join('') || `<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-muted);">突合された学区がありません</td></tr>`;
-    }
-
-    this.wireSortableTable(table, document.getElementById('batch-sort-status'));
-    tbody.querySelectorAll('tr[data-jump-id]').forEach((tr) => tr.addEventListener('click', () => {
-      if (tr.dataset.jumpId) this.focusDistrict(tr.dataset.jumpType, tr.dataset.jumpId);
-    }));
-  }
-
-  /* ===================== FREE STATISTICAL ANALYTICS & BUILDER ===================== */
-  populateBuilderCsvColumns(parsed) {
-    const pivotSel = document.getElementById('builder-pivot-col');
-    const numSel = document.getElementById('builder-num-col');
-    const otherCols = parsed.headers.map((h, i) => ({ h: h || `列${i + 1}`, i })).filter((x) => x.i !== this.batchAddrCol);
-
-    // Detect likely category col (low cardinality <= 12) and numeric col
-    let autoPivot = '';
-    let autoNum = '';
-    for (const col of otherCols) {
-      const vals = parsed.rows.map((r) => (r[col.i] || '').trim()).filter(Boolean);
-      const uniq = new Set(vals);
-      const numHits = vals.filter((v) => /^-?\d+(?:\.\d+)?$/.test(v.replace(/,/g, ''))).length;
-      if (vals.length > 0 && numHits / vals.length >= 0.8 && !autoNum && !/^id$/i.test(col.h)) {
-        autoNum = String(col.i);
-      } else if (uniq.size >= 2 && uniq.size <= 12 && !autoPivot && !/^id$|名称|名前/i.test(col.h)) {
-        autoPivot = String(col.i);
-      }
-    }
-
-    pivotSel.innerHTML = `<option value="">なし</option>` + otherCols.map((c) => `<option value="${c.i}" ${String(c.i) === autoPivot ? 'selected' : ''}>${escHtml(c.h)}</option>`).join('');
-    numSel.innerHTML = `<option value="">なし</option>` + otherCols.map((c) => `<option value="${c.i}" ${String(c.i) === autoNum ? 'selected' : ''}>${escHtml(c.h)}</option>`).join('');
-    this.builderPivotCol = autoPivot;
-    this.builderNumCol = autoNum;
-  }
-
-  bindAnalyticsControls() {
-    // Builder unit switch (小学校区 / 中学校区 / 行政区)
-    document.querySelectorAll('[data-agg-unit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.aggUnit = btn.dataset.aggUnit;
-        document.querySelectorAll('[data-agg-unit]').forEach((b) => b.classList.toggle('active', b === btn));
-        this.renderBuilderTable();
-        this.renderRankings();
-      });
-    });
-
-    document.getElementById('builder-ward-filter').addEventListener('change', (e) => {
-      this.builderWard = e.target.value;
-      this.renderBuilderTable();
-    });
-    document.getElementById('builder-pivot-col').addEventListener('change', (e) => {
-      this.builderPivotCol = e.target.value;
-      this.renderBuilderTable();
-    });
-    document.getElementById('builder-num-col').addEventListener('change', (e) => {
-      this.builderNumCol = e.target.value;
-      this.renderBuilderTable();
-      this.renderRankings();
-    });
-    document.getElementById('builder-num-fn').addEventListener('change', (e) => {
-      this.builderNumFn = e.target.value;
-      this.renderBuilderTable();
-      this.renderRankings();
-    });
-
-    // Metric toggle chips
-    const chipBox = document.getElementById('builder-metric-chips');
-    chipBox.innerHTML = BUILDER_METRICS.map((m) =>
-      `<button type="button" class="chip ${this.builderMetrics.has(m.key) ? 'active' : ''}" data-bm="${m.key}">${escHtml(m.label)}</button>`
-    ).join('');
-    chipBox.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-bm]');
-      if (!btn) return;
-      const k = btn.dataset.bm;
-      if (this.builderMetrics.has(k)) {
-        if (this.builderMetrics.size > 1) this.builderMetrics.delete(k);
-      } else {
-        this.builderMetrics.add(k);
-      }
-      btn.classList.toggle('active', this.builderMetrics.has(k));
-      this.renderBuilderTable();
-    });
-
-    document.getElementById('btn-builder-to-map').addEventListener('click', () => {
-      const { rows, numHeader } = this.computeBuilderDataset();
-      const targetLayer = this.aggUnit === 'junior_high' ? 'junior_high' : 'elementary';
-      this.customMapValues = new Map();
-      if (this.builderNumCol !== '' && this.batchResults.length > 0 && this.aggUnit !== 'ward') {
-        for (const r of rows) this.customMapValues.set(r.name, r.customNum || 0);
-        this.customMapLabel = numHeader;
-        this.metric = 'custom_value';
-      } else if (this.batchResults.length > 0) {
-        this.metric = 'match_count';
-      } else {
-        this.metric = 'pop_total';
-      }
-      this.switchLayer(targetLayer);
-      document.getElementById('map-metric').value = this.metric;
-      this.activateTab('map');
-      this.resetZoom();
-      this.renderMap();
-      this.renderInspector();
-    });
-
-    document.getElementById('btn-goto-matcher')?.addEventListener('click', () => {
-      this.activateTab('matcher');
-    });
-
-    document.getElementById('btn-builder-export').addEventListener('click', () => {
-      const { headers, exportRows } = this.computeBuilderDataset();
-      downloadCsv(`sakai_custom_stats_${this.aggUnit}.csv`, headers, exportRows);
-    });
-
-    document.getElementById('rank-metric').addEventListener('change', (e) => { this.rankMetric = e.target.value; this.renderRankings(); });
-    document.getElementById('rank-order').addEventListener('change', (e) => { this.rankOrder = e.target.value; this.renderRankings(); });
-
-    const cmpSel = document.getElementById('compare-school-select');
-    cmpSel.innerHTML = `<option value="">比較する小学校区を追加…</option>` +
-      WARDS.map((w) => `<optgroup label="${w}">${this.bundle.elementary.filter((f) => f.properties.ward === w).map((f) => `<option value="${f.properties.id}">${escHtml(f.properties.name)}</option>`).join('')}</optgroup>`).join('');
-    cmpSel.addEventListener('change', () => {
-      const id = cmpSel.value;
-      if (id && !this.compareIds.includes(id) && this.compareIds.length < 6) {
-        this.compareIds.push(id);
-        this.renderCompareTable();
-      }
-      cmpSel.value = '';
-    });
-
-    document.getElementById('btn-export-ward-stats').addEventListener('click', () => {
-      const wardStats = this.computeWardStats();
-      downloadCsv('sakai_7wards_statistics_r0810.csv',
-        ['行政区', '小学校数', '中学校数', '総人口', '0-5歳', '6-11歳', '12-14歳', '15-64歳', '65歳以上', '高齢化率%', '年少人口率%', '突合件数'],
-        wardStats.map((w) => [w.ward, w.elemCount, w.jhsCount, w.total, w.a05, w.a611, w.a1214, w.a1564, w.a65, w.agingRate.toFixed(1), w.childRate.toFixed(1), w.matchCount])
-      );
-    });
-  }
-
-  computeBuilderDataset() {
-    const unit = this.aggUnit;
-    const wFilter = this.builderWard;
-    const pivotIdx = this.builderPivotCol !== '' ? Number(this.builderPivotCol) : -1;
-    const numIdx = this.builderNumCol !== '' ? Number(this.builderNumCol) : -1;
-    const fn = this.builderNumFn;
-
-    // Collect pivot categories (max 8 distinct values to keep table clean)
-    const pivotCats = [];
-    if (pivotIdx >= 0 && this.batchResults.length > 0) {
-      const catCounts = new Map();
-      for (const { row, match } of this.batchResults) {
-        if (!this._isCountableMatch(match)) continue;
-        const v = (row[pivotIdx] || '未設定').trim() || '未設定';
-        catCounts.set(v, (catCounts.get(v) || 0) + 1);
-      }
-      for (const [k] of [...catCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)) pivotCats.push(k);
-    }
-
-    // Group matched CSV records by unit key
-    const grpRecords = new Map();
-    for (const item of this.batchResults) {
-      if (!this._isCountableMatch(item.match)) continue;
-      const key = unit === 'elementary' ? item.match.elementary : (unit === 'junior_high' ? item.match.juniorHigh : item.match.ward);
-      if (!key) continue;
-      if (!grpRecords.has(key)) grpRecords.set(key, []);
-      grpRecords.get(key).push(item);
-    }
-
-    // Build base entities
-    let entities = [];
-    if (unit === 'elementary') {
-      entities = this.bundle.elementary.map((f) => f.properties).filter((p) => wFilter === 'ALL' || p.ward === wFilter)
-        .map((p) => ({ ...p, jumpType: 'elementary', jumpId: p.id, key: p.name }));
-    } else if (unit === 'junior_high') {
-      entities = this.bundle.junior_high.map((f) => f.properties).filter((p) => wFilter === 'ALL' || p.ward === wFilter)
-        .map((p) => ({ ...p, jumpType: 'junior_high', jumpId: p.id, key: p.name }));
-    } else {
-      entities = this.computeWardStats().filter((w) => wFilter === 'ALL' || w.ward === wFilter).map((w) => {
-        const area = this.bundle.elementary.filter((f) => f.properties.ward === w.ward).reduce((s, f) => s + f.properties.area_km2, 0);
-        return {
-          id: w.ward, key: w.ward, ward: w.ward, name: `${w.ward}（小${w.elemCount}・中${w.jhsCount}）`,
-          pop_total: w.total, age_0_5: w.a05, age_6_11: w.a611, age_12_14: w.a1214, age_15_64: w.a1564, age_65_plus: w.a65,
-          aging_rate: w.agingRate, child_rate: w.childRate, area_km2: area,
-          density: area > 0 ? w.total / area : 0, jumpType: null, jumpId: '',
-        };
-      });
-    }
-
-    const numColName = numIdx >= 0 && this.batchRaw ? (this.batchRaw.headers[numIdx] || `列${numIdx + 1}`) : '';
-    const fnLabel = { sum: '合計', avg: '平均', max: '最大', min: '最小' }[fn];
-    const numHeader = numColName ? `${numColName}(${fnLabel})` : '';
-
-    const rows = entities.map((e) => {
-      const recs = grpRecords.get(e.key) || [];
-      const mc = recs.length;
-      const pivotMap = {};
-      for (const c of pivotCats) pivotMap[c] = 0;
-      const nums = [];
-      for (const { row } of recs) {
-        if (pivotIdx >= 0) {
-          const cv = (row[pivotIdx] || '未設定').trim() || '未設定';
-          if (cv in pivotMap) pivotMap[cv]++;
-        }
-        if (numIdx >= 0) {
-          const nv = Number(String(row[numIdx] || '').replace(/,/g, ''));
-          if (!Number.isNaN(nv) && String(row[numIdx] || '').trim() !== '') nums.push(nv);
-        }
-      }
-      let customNum = null;
-      if (nums.length > 0) {
-        if (fn === 'sum') customNum = nums.reduce((a, b) => a + b, 0);
-        else if (fn === 'avg') customNum = nums.reduce((a, b) => a + b, 0) / nums.length;
-        else if (fn === 'max') customNum = Math.max(...nums);
-        else customNum = Math.min(...nums);
-      }
-      return {
-        ...e,
-        future_ratio: e.age_6_11 > 0 ? (e.age_0_5 / e.age_6_11) * 100 : 0,
-        match_count: mc,
-        match_rate: e.pop_total > 0 ? (mc / e.pop_total) * 10000 : 0,
-        pivotMap,
-        customNum,
-      };
-    });
-
-    const activeMetrics = BUILDER_METRICS.filter((m) => this.builderMetrics.has(m.key));
-    const headers = [
-      ...(unit !== 'ward' ? ['区'] : []),
-      unit === 'elementary' ? '小学校区' : (unit === 'junior_high' ? '中学校区' : '行政区'),
-      ...activeMetrics.map((m) => m.label),
-      ...pivotCats.map((c) => `カテゴリ:${c}`),
-      ...(numHeader ? [numHeader] : []),
-    ];
-
-    const exportRows = rows.map((r) => [
-      ...(unit !== 'ward' ? [r.ward] : []),
-      r.name,
-      ...activeMetrics.map((m) => m.fmt === 'pct' ? r[m.key].toFixed(1) : (m.fmt === 'dec2' ? r[m.key].toFixed(2) : Math.round(r[m.key]))),
-      ...pivotCats.map((c) => r.pivotMap[c]),
-      ...(numHeader ? [r.customNum != null ? Number(r.customNum.toFixed(2)) : ''] : []),
-    ]);
-
-    return { rows, activeMetrics, pivotCats, numHeader, headers, exportRows };
-  }
-
-  renderBuilderTable() {
-    const { rows, activeMetrics, pivotCats, numHeader } = this.computeBuilderDataset();
-    const table = document.getElementById('builder-table');
-    const caption = document.getElementById('builder-table-caption');
-    const unitLabel = { elementary: '小学校区（92）', junior_high: '中学校区（43）', ward: '行政区（7区）' }[this.aggUnit];
-    caption.textContent = `自由統計集計テーブル：${unitLabel} — ${rows.length}件（列見出しクリックでソート・行クリックで地図へ）`;
-
-    const cols = [
-      ...(this.aggUnit !== 'ward' ? [{ label: '区', type: 'text' }] : []),
-      { label: this.aggUnit === 'elementary' ? '小学校区' : (this.aggUnit === 'junior_high' ? '中学校区' : '行政区'), type: 'text' },
-      ...activeMetrics.map((m) => ({ label: m.label, type: 'number' })),
-      ...pivotCats.map((c) => ({ label: c, type: 'number' })),
-      ...(numHeader ? [{ label: numHeader, type: 'number' }] : []),
-    ];
-
-    table.tHead.innerHTML = `<tr>${cols.map((c) => `<th scope="col" data-type="${c.type}"><button type="button" aria-description="ソート可能"><span>${escHtml(c.label)}</span><span class="sort-icon" aria-hidden="true"></span></button></th>`).join('')}</tr>`;
-
-    const fmtCell = (val, fmt) => {
-      if (fmt === 'pct') return `${fmtDec(val, 1)}%`;
-      if (fmt === 'dec2') return fmtDec(val, 2);
-      return fmtNum(Math.round(val));
-    };
-
-    table.tBodies[0].innerHTML = rows.map((r) => `
-      <tr class="${r.jumpId ? 'clickable' : ''}" data-jump-type="${r.jumpType || ''}" data-jump-id="${r.jumpId || ''}">
-        ${this.aggUnit !== 'ward' ? `<td><span class="chip-dot" style="display:inline-block;background:${WARD_COLORS[r.ward]};margin-right:5px;"></span>${escHtml(r.ward)}</td>` : ''}
-        <td><strong>${escHtml(r.name)}</strong></td>
-        ${activeMetrics.map((m) => `<td class="num" data-value="${r[m.key]}">${fmtCell(r[m.key], m.fmt)}</td>`).join('')}
-        ${pivotCats.map((c) => `<td class="num" data-value="${r.pivotMap[c]}">${r.pivotMap[c] > 0 ? `<strong>${r.pivotMap[c]}</strong>` : '0'}</td>`).join('')}
-        ${numHeader ? `<td class="num" data-value="${r.customNum ?? -1e12}">${r.customNum != null ? `<strong>${fmtDec(r.customNum, 1)}</strong>` : '—'}</td>` : ''}
-      </tr>`).join('');
-
-    this.wireSortableTable(table, document.getElementById('builder-sort-status'));
-    table.tBodies[0].querySelectorAll('tr[data-jump-id]').forEach((tr) => {
-      tr.addEventListener('click', () => {
-        if (tr.dataset.jumpId) this.focusDistrict(tr.dataset.jumpType, tr.dataset.jumpId);
-      });
-    });
-  }
-
-  computeWardStats() {
-    return WARDS.map((w) => {
-      const elems = this.bundle.elementary.filter((f) => f.properties.ward === w).map((f) => f.properties);
-      const jhs = this.bundle.junior_high.filter((f) => f.properties.ward === w);
-      const total = elems.reduce((s, p) => s + p.pop_total, 0);
-      const a05 = elems.reduce((s, p) => s + p.age_0_5, 0);
-      const a611 = elems.reduce((s, p) => s + p.age_6_11, 0);
-      const a1214 = elems.reduce((s, p) => s + p.age_12_14, 0);
-      const a1564 = elems.reduce((s, p) => s + p.age_15_64, 0);
-      const a65 = elems.reduce((s, p) => s + p.age_65_plus, 0);
-      const matchCount = elems.reduce((s, p) => s + (this.batchCountsElem.get(p.name) || 0), 0);
-      return { ward: w, elemCount: elems.length, jhsCount: jhs.length, total, a05, a611, a1214, a1564, a65, agingRate: total > 0 ? (a65 / total) * 100 : 0, childRate: total > 0 ? ((a05 + a611 + a1214) / total) * 100 : 0, matchCount };
-    });
-  }
-
-  renderAnalytics() {
-    const notice = document.getElementById('builder-csv-notice');
-    if (notice) notice.hidden = this.batchResults.length > 0;
-    const wardStats = this.computeWardStats();
-    const grandPop = wardStats.reduce((s, w) => s + w.total, 0);
-    const grand05 = wardStats.reduce((s, w) => s + w.a05, 0);
-    const grand611 = wardStats.reduce((s, w) => s + w.a611, 0);
-    const grand1214 = wardStats.reduce((s, w) => s + w.a1214, 0);
-    const grand65 = wardStats.reduce((s, w) => s + w.a65, 0);
-
-    document.getElementById('analytics-kpis').innerHTML = `
-      <div class="kpi-card"><div class="kpi-card-label">堺市 総人口（R8.10末）</div><div class="kpi-card-value">${fmtNum(grandPop)}</div><div class="kpi-card-sub">全7区・92小学校区合算</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">未就学児（0〜5歳）</div><div class="kpi-card-value" style="color:var(--teal);">${fmtNum(grand05)}</div><div class="kpi-card-sub">構成比 ${fmtDec((grand05 / grandPop) * 100)}%</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">小学生世代（6〜11歳）</div><div class="kpi-card-value" style="color:var(--primary);">${fmtNum(grand611)}</div><div class="kpi-card-sub">1校平均 ${fmtNum(Math.round(grand611 / 92))}人</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">中学生世代（12〜14歳）</div><div class="kpi-card-value">${fmtNum(grand1214)}</div><div class="kpi-card-sub">1校平均 ${fmtNum(Math.round(grand1214 / 43))}人</div></div>
-      <div class="kpi-card"><div class="kpi-card-label">高齢者（65歳以上）</div><div class="kpi-card-value" style="color:var(--rose);">${fmtDec((grand65 / grandPop) * 100)}%</div><div class="kpi-card-sub">${fmtNum(grand65)}人</div></div>
-    `;
-
-    const maxWardPop = Math.max(...wardStats.map((w) => w.total));
-    document.getElementById('ward-chart-box').innerHTML = wardStats.map((w) => {
-      const wPct = (w.total / maxWardPop) * 100;
-      const pChild = ((w.a05 + w.a611 + w.a1214) / w.total) * 100;
-      const pWork = (w.a1564 / w.total) * 100;
-      const pSen = (w.a65 / w.total) * 100;
-      return `
-        <div style="margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px;gap:6px;flex-wrap:wrap;">
-            <strong><span class="chip-dot" style="display:inline-block;background:${WARD_COLORS[w.ward]};margin-right:5px;"></span>${w.ward} <span style="font-weight:500;color:var(--text-muted);">(小${w.elemCount}・中${w.jhsCount})</span></strong>
-            <span style="font-variant-numeric:tabular-nums;"><strong>${fmtNum(w.total)}人</strong> ｜ 年少 ${fmtDec(pChild)}% / 高齢 ${fmtDec(pSen)}%</span>
-          </div>
-          <div style="width:${wPct.toFixed(1)}%;height:15px;display:flex;border-radius:5px;overflow:hidden;background:var(--surface-subtle);">
-            <div style="width:${pChild.toFixed(1)}%;background:#2563eb;" title="年少(0-14歳): ${fmtDec(pChild)}%"></div>
-            <div style="width:${pWork.toFixed(1)}%;background:#64748b;" title="生産年齢(15-64歳): ${fmtDec(pWork)}%"></div>
-            <div style="width:${pSen.toFixed(1)}%;background:#e11d48;" title="高齢(65歳+): ${fmtDec(pSen)}%"></div>
-          </div>
-        </div>`;
-    }).join('') + `
-      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);margin-top:8px;">
-        <span><span class="age-dot" style="background:#2563eb"></span>0〜14歳（年少）</span>
-        <span><span class="age-dot" style="background:#64748b"></span>15〜64歳（生産年齢）</span>
-        <span><span class="age-dot" style="background:#e11d48"></span>65歳以上（高齢）</span>
-      </div>`;
-
-    this.renderBuilderTable();
-    this.renderRankings();
-    this.renderCompareTable();
-  }
-
-  renderRankings() {
-    const m = this.rankMetric;
-    const asc = this.rankOrder === 'asc';
-    const isJhs = this.aggUnit === 'junior_high';
-    document.getElementById('ranking-card-title').textContent = `${isJhs ? '中学校区' : '小学校区'}ランキング（${asc ? '下位' : '上位'}15）`;
-
-    const { rows } = this.computeBuilderDataset();
-    const list = this.aggUnit === 'ward'
-      ? this.bundle.elementary.map((f) => ({ ...f.properties, future_ratio: f.properties.age_6_11 > 0 ? (f.properties.age_0_5 / f.properties.age_6_11) * 100 : 0, match_count: this.batchCountsElem.get(f.properties.name) || 0, customNum: 0, jumpType: 'elementary', jumpId: f.properties.id }))
-      : rows;
-
-    const items = list.map((r) => ({
-      r,
-      val: m === 'custom_num' ? (r.customNum ?? 0) : (r[m] ?? 0),
-    }));
-    items.sort((a, b) => asc ? a.val - b.val : b.val - a.val);
-    const top = items.slice(0, 15);
-    const maxV = Math.max(1, ...top.map((x) => x.val));
-
-    const fmtVal = (v) => {
-      if (m === 'aging_rate' || m === 'future_ratio') return `${fmtDec(v)}%`;
-      if (m === 'match_count') return `${fmtNum(v)}件`;
-      if (m === 'custom_num') return fmtDec(v, 1);
-      if (m === 'density') return fmtNum(Math.round(v));
-      return `${fmtNum(Math.round(v))}人`;
-    };
-
-    const box = document.getElementById('ranking-chart-box');
-    box.innerHTML = `<div class="hbar-list">` + top.map(({ r, val }, i) => `
-      <div class="hbar-row" data-rjump-type="${r.jumpType || 'elementary'}" data-rjump="${r.jumpId || ''}" title="${escHtml(r.ward)} ${escHtml(r.name)}（クリックで地図へ）">
-        <div class="hbar-name">${i + 1}. ${escHtml(r.name.replace(/小学校$/, '小').replace(/中学校$/, '中'))} <span style="font-size:11px;color:var(--text-faint);">${escHtml(r.ward)}</span></div>
-        <div class="hbar-track"><div class="hbar-fill" style="width:${((Math.max(0, val) / maxV) * 100).toFixed(1)}%;background:${WARD_COLORS[r.ward]};"></div></div>
-        <div class="hbar-val">${fmtVal(val)}</div>
-      </div>`).join('') + `</div>`;
-
-    box.querySelectorAll('[data-rjump]').forEach((row) => {
-      row.addEventListener('click', () => {
-        if (row.dataset.rjump) this.focusDistrict(row.dataset.rjumpType, row.dataset.rjump);
-      });
-    });
-  }
-
-  renderCompareTable() {
-    const wrap = document.getElementById('compare-table-box');
-    const schools = this.compareIds.map((id) => this.elemById.get(id)?.properties).filter(Boolean);
-    if (schools.length === 0) {
-      wrap.innerHTML = `<div style="color:var(--text-muted);font-size:13px;">上のドロップダウンから比較したい小学校区を追加してください。</div>`;
-      return;
-    }
-
-    const metrics = [
-      { label: '行政区', fn: (p) => p.ward },
-      { label: '進学先中学校', fn: (p) => p.jhs_str },
-      { label: '総人口（R8.10末）', fn: (p) => `${fmtNum(p.pop_total)}人` },
-      { label: '未就学児（0〜5歳）', fn: (p) => `${fmtNum(p.age_0_5)}人` },
-      { label: '小学生世代（6〜11歳）', fn: (p) => `${fmtNum(p.age_6_11)}人` },
-      { label: '中学生世代（12〜14歳）', fn: (p) => `${fmtNum(p.age_12_14)}人` },
-      { label: '将来児童比率 (0-5歳÷6-11歳)', fn: (p) => p.age_6_11 > 0 ? `${fmtDec((p.age_0_5 / p.age_6_11) * 100)}%` : '—' },
-      { label: '高齢化率（65歳以上）', fn: (p) => `${fmtDec(p.aging_rate)}%` },
-      { label: '面積 / 人口密度', fn: (p) => `${fmtDec(p.area_km2, 2)}km² / ${fmtNum(Math.round(p.density))}人` },
-      { label: '読込データ件数', fn: (p) => `${fmtNum(this.batchCountsElem.get(p.name) || 0)}件` },
-    ];
-
-    wrap.innerHTML = `
-      <div class="table-wrapper" style="max-block-size:none;" tabindex="0" role="region" aria-label="学区比較テーブル">
-        <table class="data-table" style="min-inline-size:520px;">
-          <thead>
-            <tr>
-              <th scope="col">指標</th>
-              ${schools.map((p) => `<th scope="col"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span>${escHtml(p.name)}</span><button type="button" class="btn btn-sm" data-rm-cmp="${p.id}" aria-label="${escHtml(p.name)}を比較から外す" style="padding:1px 6px;min-height:auto;">✕</button></div></th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
-            ${metrics.map((m) => `<tr><th scope="row" style="font-weight:600;background:var(--surface-subtle);">${m.label}</th>${schools.map((p) => `<td>${escHtml(m.fn(p))}</td>`).join('')}</tr>`).join('')}
-          </tbody>
-        </table>
-      </div>`;
-
-    wrap.querySelectorAll('[data-rm-cmp]').forEach((b) => {
-      b.addEventListener('click', () => { this.compareIds = this.compareIds.filter((id) => id !== b.dataset.rmCmp); this.renderCompareTable(); });
-    });
-  }
-}
-
-async function bootstrap() {
-  let bundle = window.__SAKAI_BUNDLE__;
-  if (!bundle) {
-    const res = await fetch('../data/sakai_app_bundle.json');
-    bundle = await res.json();
-  }
-  const app = new SakaiApp(bundle);
-  window.__sakaiApp = app;
-  app.init();
-}
-
-bootstrap().catch((err) => {
-  console.error(err);
-  document.body.insertAdjacentHTML('afterbegin', `<div style="padding:16px;background:#fee2e2;color:#991b1b;font-weight:700;">データ読込エラー: ${err.message}</div>`);
-});
+document.addEventListener('DOMContentLoaded', bootstrap);
