@@ -124,7 +124,24 @@
           <div class="sidebar-section">
             <label class="section-label" for="map-metric">色分けテーマ（統計マップ）</label>
             <select id="map-metric" class="select"></select>
+            <label class="section-label" for="map-palette" style="margin-top:8px;">配色パターン（5段階分位数）</label>
+            <select id="map-palette" class="select">
+              <option value="heat" selected>暖色ヒートマップ（黄→橙→赤・高視認）</option>
+              <option value="emerald">エメラルド（薄緑→深緑）</option>
+              <option value="blue">コバルトブルー（水色→濃紺）</option>
+            </select>
             <div class="field-hint">人口・国勢調査・医療/施設・読込データ・自作指標を自由に選んで色分けできます。</div>
+          </div>
+
+          <div class="sidebar-section">
+            <details id="map-fields-details">
+              <summary class="section-label" style="cursor:pointer;margin-bottom:4px;">詳細パネルの表示項目を選ぶ ▾</summary>
+              <div style="display:flex;gap:4px;margin:6px 0;">
+                <button type="button" class="btn btn-sm" id="btn-map-fields-reset">基本に戻す</button>
+                <button type="button" class="btn btn-sm" id="btn-map-fields-clear">全解除</button>
+              </div>
+              <div id="map-inspector-fields" style="display:flex;flex-wrap:wrap;gap:4px;max-height:170px;overflow-y:auto;"></div>
+            </details>
           </div>
 
           <div class="sidebar-section">
@@ -174,8 +191,19 @@
     <section role="tabpanel" aria-labelledby="tab-database" data-panel="database" hidden="until-found">
       <div class="panel-inner">
         <div class="help-banner">
-          <span><strong>一覧データベースの使い方：</strong>堺市公式の4つの一覧表を切り替えて検索・並び替えができます。行をクリックすると「地図マップ」の該当学区へ移動し、「CSV出力」でExcel用ファイルを保存できます。</span>
+          <span><strong>一覧データベースの使い方：</strong>堺市公式の4つの一覧表を切り替えて検索・並び替えができます。下の「表示項目のカスタマイズ」で追加・削除した項目は、<strong>地図上で校区をクリックした時の詳細パネル</strong>にもそのまま表示されます。</span>
         </div>
+        <details class="card" style="margin-bottom:12px;">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;">
+            <span>表示項目のカスタマイズ（一覧表 ＆ 地図詳細パネルに反映）▾</span>
+            <span id="db-selected-count" style="font-size:11.5px;color:var(--text-muted);font-weight:500;"></span>
+          </summary>
+          <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <button type="button" class="btn btn-sm" id="btn-db-reset-metrics">基本項目に戻す</button>
+            <button type="button" class="btn btn-sm" id="btn-db-clear-metrics">すべて解除 (0項目)</button>
+          </div>
+          <div id="db-metric-chips"></div>
+        </details>
         <div class="toolbar">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-active" data-db-view="elementary">小学校区マスタ (92)</button>
@@ -349,6 +377,41 @@
         </div>
 
         <div id="analytics-kpis" class="summary-cards"></div>
+
+        <!-- Interactive 3-Step Analytics Wizard -->
+        <div id="interactive-guide-card" class="step-wizard-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:14px;">対話式かんたん分析ガイド（3ステップ）</strong>
+            <span id="guide-status-badge" style="font-size:11.5px;color:var(--primary);font-weight:700;">公的データ準備完了</span>
+          </div>
+          <div class="step-wizard-grid">
+            <div class="step-box">
+              <span class="step-badge">STEP 1：使うデータを選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);" id="step1-status-text">現在は堺市公式・近畿厚生局の公的データを読み込み済みです。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-step1-import">Excel / CSVを取り込む ↗</button>
+                <button type="button" class="btn btn-sm" id="btn-step1-sample">お試し35件で体験</button>
+              </div>
+            </div>
+            <div class="step-box">
+              <span class="step-badge">STEP 2：集計したい項目を選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);" id="step2-status-text">現在 1 項目を選択中（下のボタンやチップで自由に追加・削除）</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-step2-focus-patterns">主要パターンを追加 ▾</button>
+                <button type="button" class="btn btn-sm" id="btn-step2-add-imported" hidden>取込項目をすべて追加</button>
+              </div>
+            </div>
+            <div class="step-box">
+              <span class="step-badge">STEP 3：見方・出力先を選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);">選んだ項目で表・グラフ・クロス集計・地図を自在に切り替えます。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-step3-chart">グラフへ ↓</button>
+                <button type="button" class="btn btn-sm" id="btn-step3-crosstab">クロス集計へ ↓</button>
+                <button type="button" class="btn btn-sm" id="btn-step3-map">地図で色分け ↗</button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <!-- Imported Data Quick Integration Card -->
         <div id="imported-data-card" class="imported-bridge-card" hidden>
@@ -571,8 +634,10 @@
               <label for="crosstab-mode">表示形式</label>
               <select id="crosstab-mode" class="select">
                 <option value="abs">実数（合計）</option>
+                <option value="avg">平均値</option>
                 <option value="row_pct">行構成比（横計=100%）</option>
                 <option value="col_pct">列構成比（縦計=100%）</option>
+                <option value="total_pct">全体構成比（総計=100%）</option>
               </select>
             </div>
           </div>

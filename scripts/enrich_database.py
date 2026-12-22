@@ -469,6 +469,69 @@ def main():
             p[fk] = int(jf[fk])
         p["park_area_ha"] = round(jf["park_area_ha"], 2)
 
+    # 4. Ensure every school pin (lng, lat) lies inside its own district polygon
+    VERIFIED_SCHOOL_COORDS = {
+        "八田荘西小学校": (135.474518, 34.528645),
+        "原山ひかり小学校": (135.494629, 34.479984),
+        "泉北高倉小学校": (135.526184, 34.493496),
+        "三原台中学校": (135.523972, 34.499603),
+        "晴美台中学校": (135.528702, 34.486923),
+        "若松台中学校": (135.512726, 34.486778),
+    }
+
+    def _pip(x, y, poly):
+        inside = False
+        for ring in poly:
+            n = len(ring)
+            j = n - 1
+            for i in range(n):
+                xi, yi = ring[i][0], ring[i][1]
+                xj, yj = ring[j][0], ring[j][1]
+                if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi + 1e-15) + xi):
+                    inside = not inside
+                j = i
+        return inside
+
+    def _in_geom(x, y, geom):
+        if geom["type"] == "Polygon":
+            return _pip(x, y, geom["coordinates"])
+        if geom["type"] == "MultiPolygon":
+            return any(_pip(x, y, poly) for poly in geom["coordinates"])
+        return False
+
+    def _snap_into_geom(lng, lat, centroid, geom):
+        # Binary/linear search between (lng, lat) and an interior point (centroid or polygon vertex average)
+        cx, cy = centroid[0], centroid[1]
+        if not _in_geom(cx, cy, geom):
+            # Fallback to mean of first ring
+            ring = geom["coordinates"][0] if geom["type"] == "Polygon" else geom["coordinates"][0][0]
+            cx = sum(pt[0] for pt in ring) / len(ring)
+            cy = sum(pt[1] for pt in ring) / len(ring)
+        for t in [i / 20.0 for i in range(1, 21)]:
+            nx = lng + (cx - lng) * t
+            ny = lat + (cy - lat) * t
+            if _in_geom(nx, ny, geom):
+                # Nudge slightly further inward so it doesn't sit right on the border
+                t2 = min(1.0, t + 0.08)
+                nx2 = lng + (cx - lng) * t2
+                ny2 = lat + (cy - lat) * t2
+                return (round(nx2, 6), round(ny2, 6)) if _in_geom(nx2, ny2, geom) else (round(nx, 6), round(ny, 6))
+        return (round(cx, 6), round(cy, 6))
+
+    snapped_count = 0
+    for kind in ("elementary", "junior_high"):
+        for feat in bundle[kind]:
+            p = feat["properties"]
+            if p["name"] in VERIFIED_SCHOOL_COORDS:
+                p["lng"], p["lat"] = VERIFIED_SCHOOL_COORDS[p["name"]]
+            lng, lat = p.get("lng"), p.get("lat")
+            if not lng or not lat or not _in_geom(lng, lat, feat["geometry"]):
+                cent = p.get("centroid") or [135.48, 34.55]
+                new_lng, new_lat = _snap_into_geom(lng or cent[0], lat or cent[1], cent, feat["geometry"])
+                p["lng"], p["lat"] = new_lng, new_lat
+                snapped_count += 1
+    print(f"3. Verified school pin containment (adjusted {snapped_count} boundary-edge pins)")
+
     # Update metadata
     bundle["meta"]["census_source"] = "堺市オープンデータ 令和2年国勢調査 小地域集計（世帯・住宅・労働・通勤・居住期間）"
     bundle["meta"]["medical_source"] = "近畿厚生局 コード内容別医療機関一覧表（医科・歯科・薬局）・厚生労働省 介護サービス情報公表システム（訪問看護）"

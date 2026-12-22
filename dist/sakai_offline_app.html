@@ -1490,6 +1490,81 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.56); overflow: hidden; overscr
   display: none;
 }
 
+/* ==========================================================================
+   v4.1 Map Touch/Pan, Quantile Legend, Step Wizard & DB Metric Customizer
+   ========================================================================== */
+
+.map-svg {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.map-svg:active {
+  cursor: grabbing;
+}
+
+.legend-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text);
+}
+.legend-swatch {
+  width: 14px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  flex-shrink: 0;
+}
+
+.step-wizard-card {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 6%, var(--surface)) 0%, var(--surface) 100%);
+}
+
+.step-wizard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.step-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.inspector-custom-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
 </style>
 </head>
 <body>
@@ -1608,7 +1683,24 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.56); overflow: hidden; overscr
           <div class="sidebar-section">
             <label class="section-label" for="map-metric">色分けテーマ（統計マップ）</label>
             <select id="map-metric" class="select"></select>
+            <label class="section-label" for="map-palette" style="margin-top:8px;">配色パターン（5段階分位数）</label>
+            <select id="map-palette" class="select">
+              <option value="heat" selected>暖色ヒートマップ（黄→橙→赤・高視認）</option>
+              <option value="emerald">エメラルド（薄緑→深緑）</option>
+              <option value="blue">コバルトブルー（水色→濃紺）</option>
+            </select>
             <div class="field-hint">人口・国勢調査・医療/施設・読込データ・自作指標を自由に選んで色分けできます。</div>
+          </div>
+
+          <div class="sidebar-section">
+            <details id="map-fields-details">
+              <summary class="section-label" style="cursor:pointer;margin-bottom:4px;">詳細パネルの表示項目を選ぶ ▾</summary>
+              <div style="display:flex;gap:4px;margin:6px 0;">
+                <button type="button" class="btn btn-sm" id="btn-map-fields-reset">基本に戻す</button>
+                <button type="button" class="btn btn-sm" id="btn-map-fields-clear">全解除</button>
+              </div>
+              <div id="map-inspector-fields" style="display:flex;flex-wrap:wrap;gap:4px;max-height:170px;overflow-y:auto;"></div>
+            </details>
           </div>
 
           <div class="sidebar-section">
@@ -1658,8 +1750,19 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.56); overflow: hidden; overscr
     <section role="tabpanel" aria-labelledby="tab-database" data-panel="database" hidden="until-found">
       <div class="panel-inner">
         <div class="help-banner">
-          <span><strong>一覧データベースの使い方：</strong>堺市公式の4つの一覧表を切り替えて検索・並び替えができます。行をクリックすると「地図マップ」の該当学区へ移動し、「CSV出力」でExcel用ファイルを保存できます。</span>
+          <span><strong>一覧データベースの使い方：</strong>堺市公式の4つの一覧表を切り替えて検索・並び替えができます。下の「表示項目のカスタマイズ」で追加・削除した項目は、<strong>地図上で校区をクリックした時の詳細パネル</strong>にもそのまま表示されます。</span>
         </div>
+        <details class="card" style="margin-bottom:12px;">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;">
+            <span>表示項目のカスタマイズ（一覧表 ＆ 地図詳細パネルに反映）▾</span>
+            <span id="db-selected-count" style="font-size:11.5px;color:var(--text-muted);font-weight:500;"></span>
+          </summary>
+          <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <button type="button" class="btn btn-sm" id="btn-db-reset-metrics">基本項目に戻す</button>
+            <button type="button" class="btn btn-sm" id="btn-db-clear-metrics">すべて解除 (0項目)</button>
+          </div>
+          <div id="db-metric-chips"></div>
+        </details>
         <div class="toolbar">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-active" data-db-view="elementary">小学校区マスタ (92)</button>
@@ -1833,6 +1936,41 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.56); overflow: hidden; overscr
         </div>
 
         <div id="analytics-kpis" class="summary-cards"></div>
+
+        <!-- Interactive 3-Step Analytics Wizard -->
+        <div id="interactive-guide-card" class="step-wizard-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:14px;">対話式かんたん分析ガイド（3ステップ）</strong>
+            <span id="guide-status-badge" style="font-size:11.5px;color:var(--primary);font-weight:700;">公的データ準備完了</span>
+          </div>
+          <div class="step-wizard-grid">
+            <div class="step-box">
+              <span class="step-badge">STEP 1：使うデータを選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);" id="step1-status-text">現在は堺市公式・近畿厚生局の公的データを読み込み済みです。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-step1-import">Excel / CSVを取り込む ↗</button>
+                <button type="button" class="btn btn-sm" id="btn-step1-sample">お試し35件で体験</button>
+              </div>
+            </div>
+            <div class="step-box">
+              <span class="step-badge">STEP 2：集計したい項目を選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);" id="step2-status-text">現在 1 項目を選択中（下のボタンやチップで自由に追加・削除）</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-step2-focus-patterns">主要パターンを追加 ▾</button>
+                <button type="button" class="btn btn-sm" id="btn-step2-add-imported" hidden>取込項目をすべて追加</button>
+              </div>
+            </div>
+            <div class="step-box">
+              <span class="step-badge">STEP 3：見方・出力先を選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);">選んだ項目で表・グラフ・クロス集計・地図を自在に切り替えます。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-step3-chart">グラフへ ↓</button>
+                <button type="button" class="btn btn-sm" id="btn-step3-crosstab">クロス集計へ ↓</button>
+                <button type="button" class="btn btn-sm" id="btn-step3-map">地図で色分け ↗</button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <!-- Imported Data Quick Integration Card -->
         <div id="imported-data-card" class="imported-bridge-card" hidden>
@@ -2055,8 +2193,10 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.56); overflow: hidden; overscr
               <label for="crosstab-mode">表示形式</label>
               <select id="crosstab-mode" class="select">
                 <option value="abs">実数（合計）</option>
+                <option value="avg">平均値</option>
                 <option value="row_pct">行構成比（横計=100%）</option>
                 <option value="col_pct">列構成比（縦計=100%）</option>
+                <option value="total_pct">全体構成比（総計=100%）</option>
               </select>
             </div>
           </div>
@@ -3022,7 +3162,7 @@ class SakaiAddressMatcher {
 return { SakaiAddressMatcher };
 })();
 // ============================================================================
-// Sakai City School District Mapping & Statistical Analytics Tool (v4)
+// Sakai City School District Mapping & Statistical Analytics Tool (v4.1)
 // ============================================================================
 
 const IDB_NAME = 'SakaiSchoolDistrictDB';
@@ -3030,7 +3170,18 @@ const IDB_STORE = 'bundles';
 const IDB_KEY = 'sakai_app_bundle_v4';
 const WARDS = ['堺区', '中区', '東区', '西区', '南区', '北区', '美原区'];
 
-// All available metrics (Base + Census + Kinki Bureau Medical + BODIK Facilities + Dynamic)
+const DEFAULT_DB_METRICS = [
+  'pop_total', 'pop_0_14', 'age_65_plus', 'aging_rate',
+  'households', 'med_total', 'dental_count', 'pharmacy_count',
+  'visiting_nurse_count', 'childcare_count', 'kaigo_count'
+];
+
+const PALETTES = {
+  heat: ['#fef9c3', '#fde047', '#fb923c', '#ea580c', '#9a3412'],
+  emerald: ['#ecfdf5', '#a7f3d0', '#34d399', '#059669', '#064e3b'],
+  blue: ['#eff6ff', '#bfdbfe', '#60a5fa', '#2563eb', '#1e3a8a']
+};
+
 const BUILDER_METRICS = [
   { key: 'pop_total', label: '総人口', unit: '人', group: '人口・年齢', format: 'int' },
   {
@@ -3053,7 +3204,7 @@ const BUILDER_METRICS = [
   { key: 'child_rate', label: '年少人口割合', unit: '%', group: '人口・年齢', format: 'dec1', numKey: 'pop_0_14', denKey: 'pop_total', scale: 100, formula: '0-14歳 ÷ 総人口 × 100' },
   { key: 'future_ratio', label: '将来児童比', unit: '倍', group: '人口・年齢', format: 'dec2', numKey: 'age_0_5', denKey: 'age_6_11', scale: 1, formula: '0-5歳 ÷ 6-11歳' },
 
-  // 国勢調査（小地域集計）
+  // 国勢調査
   { key: 'households', label: '一般世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'single_hh', label: '単独世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'single_hh_rate', label: '単独世帯割合', unit: '%', group: '国勢調査（世帯・住居・暮らし）', format: 'dec1', numKey: 'single_hh', denKey: 'households', scale: 100, formula: '単独世帯 ÷ 一般世帯 × 100' },
@@ -3074,7 +3225,7 @@ const BUILDER_METRICS = [
   { key: 'res_under5_rate', label: '転入・居住5年未満率', unit: '%', group: '国勢調査（世帯・住居・暮らし）', format: 'dec1', numKey: 'res_under_5y', denKey: 'pop_total', scale: 100, formula: '居住5年未満 ÷ 総人口 × 100' },
   { key: 'res_20y_plus', label: '居住20年以上人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
 
-  // 医療・介護（近畿厚生局・厚労省一次データ＋BODIK）
+  // 医療・介護
   { key: 'med_total', label: '医科医療機関数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
   { key: 'med_hospitals', label: '病院数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
   { key: 'med_clinics', label: '医科診療所数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
@@ -3083,15 +3234,13 @@ const BUILDER_METRICS = [
   { key: 'pharmacy_count', label: '薬局数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
   { key: 'visiting_nurse_count', label: '訪問看護ステーション数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
   { key: 'kaigo_count', label: '介護事業所数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
-
-  // 1万人あたり主要指標（ワンクリックパターン統合用）
   { key: 'med_per_10k', label: '医科施設/1万人', unit: '施設/万人', group: '医療・介護（近畿厚生局・厚労省）', format: 'dec2', numKey: 'med_total', denKey: 'pop_total', scale: 10000, formula: '医科数 ÷ 総人口 × 10,000' },
   { key: 'dental_per_10k', label: '歯科/1万人', unit: '施設/万人', group: '医療・介護（近畿厚生局・厚労省）', format: 'dec2', numKey: 'dental_count', denKey: 'pop_total', scale: 10000, formula: '歯科数 ÷ 総人口 × 10,000' },
   { key: 'pharmacy_per_10k', label: '薬局/1万人', unit: '施設/万人', group: '医療・介護（近畿厚生局・厚労省）', format: 'dec2', numKey: 'pharmacy_count', denKey: 'pop_total', scale: 10000, formula: '薬局数 ÷ 総人口 × 10,000' },
-  { key: 'childcare_per_1k_u5', label: '保育施設/乳幼児千人', unit: '施設/千人', group: '子育て・防災・公園', format: 'dec2', numKey: 'childcare_count', denKey: 'age_0_5', scale: 1000, formula: '保育等 ÷ 0-5歳人口 × 1,000' },
 
   // 子育て・防災・公園
   { key: 'childcare_count', label: '保育・こども園・幼稚園', unit: '施設', group: '子育て・防災・公園', format: 'int' },
+  { key: 'childcare_per_1k_u5', label: '保育施設/乳幼児千人', unit: '施設/千人', group: '子育て・防災・公園', format: 'dec2', numKey: 'childcare_count', denKey: 'age_0_5', scale: 1000, formula: '保育等 ÷ 0-5歳人口 × 1,000' },
   { key: 'shelter_count', label: '指定避難所数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
   { key: 'aed_count', label: 'AED設置施設数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
   { key: 'park_count', label: '公園数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
@@ -3102,7 +3251,6 @@ const BUILDER_METRICS = [
   { key: 'match_rate', label: '取り込み構成比', unit: '%', group: '取り込みデータ（CSV/Excel）', format: 'dec1', requiresBatch: true, formula: '当該校区件数 ÷ 読込総件数 × 100' }
 ];
 
-// One-click major patterns (integrated formula display, replacing fx button)
 const QUICK_PATTERNS = [
   { key: 'aging_rate', label: '高齢化率', formula: '65歳以上 ÷ 総人口 × 100' },
   { key: 'child_rate', label: '年少人口割合', formula: '0-14歳 ÷ 総人口 × 100' },
@@ -3161,13 +3309,16 @@ const state = {
   activeTab: 'map',
   layerType: 'elementary',
   mapMetric: 'pop_total',
+  mapPalette: 'heat',
   mapWardFocus: 'ALL',
   selectedId: null,
+  lastSelectedProps: null,
   viewBox: { x: 0, y: 0, w: 1000, h: 1000 },
   baseBox: { x: 0, y: 0, w: 1000, h: 1000 },
   proj: null,
-  // Tab 2
+  // Tab 2 & Map Inspector Shared Fields (customizable)
   dbView: 'elementary',
+  dbSelectedMetrics: [...DEFAULT_DB_METRICS],
   // Tab 3
   rawWorkbook: null,
   rawMatrix: [],
@@ -3192,8 +3343,7 @@ const state = {
   filterOp: 'all',
   filterVal: '',
   // Charts
-  chartType: 'bar', // 'bar' | 'stacked' | 'combo' | 'scatter'
-  // Crosstab
+  chartType: 'bar',
   crosstabLastMatrix: [],
   compareIds: []
 };
@@ -3366,7 +3516,9 @@ async function initWithBundle(bundle) {
   setupProjection();
   renderWardChips();
   populateSelectOptions();
+  renderDbFieldChips();
   renderMap();
+  renderInspector(null);
   renderDatabaseTable();
   renderAnalyticsAll();
 }
@@ -3397,8 +3549,7 @@ function bindEvents() {
   $('modal-db-file-input')?.addEventListener('change', (e) => { if (e.target.files?.[0]) handleDbFileUpload(e.target.files[0], true); });
   $('btn-clear-cached-db')?.addEventListener('click', async () => { await idbClearBundle(); alert('ブラウザ記憶をクリアしました。'); });
 
-  const gateDrop = $('offline-db-dropzone');
-  const gateInput = $('offline-db-input');
+  const gateDrop = $('offline-db-dropzone'), gateInput = $('offline-db-input');
   if (gateDrop && gateInput) {
     gateDrop.addEventListener('click', () => gateInput.click());
     gateDrop.addEventListener('dragover', (e) => { e.preventDefault(); gateDrop.classList.add('dragover'); });
@@ -3418,20 +3569,35 @@ function bindEvents() {
   $('map-quick-search-form')?.addEventListener('submit', (e) => { e.preventDefault(); runMapQuickSearch(); });
 
   const setLayerType = (type) => {
-    state.layerType = type; state.selectedId = null;
+    state.layerType = type; state.selectedId = null; state.lastSelectedProps = null;
     document.querySelectorAll('[data-layer-type]').forEach((b) => b.classList.toggle('active', b.dataset.layerType === type));
     document.querySelectorAll('[data-mobile-layer]').forEach((b) => b.classList.toggle('btn-active', b.dataset.mobileLayer === type));
-    renderMap();
+    renderMap(); renderInspector(null);
   };
   document.querySelectorAll('[data-layer-type]').forEach((b) => b.addEventListener('click', () => setLayerType(b.dataset.layerType)));
   document.querySelectorAll('[data-mobile-layer]').forEach((b) => b.addEventListener('click', () => setLayerType(b.dataset.mobileLayer)));
 
   $('map-metric')?.addEventListener('change', (e) => { state.mapMetric = e.target.value; renderMap(); });
+  $('map-palette')?.addEventListener('change', (e) => { state.mapPalette = e.target.value; renderMap(); });
   ['chk-wards', 'chk-railways', 'chk-schools', 'chk-labels', 'chk-matched-pins'].forEach((id) => $(id)?.addEventListener('change', renderMap));
   $('btn-zoom-in')?.addEventListener('click', () => zoomMap(0.75));
   $('btn-zoom-out')?.addEventListener('click', () => zoomMap(1.33));
   $('btn-zoom-reset')?.addEventListener('click', resetZoom);
   setupSvgPanZoom();
+
+  // Shared DB & Map Inspector field customizer
+  const resetDbFields = () => {
+    state.dbSelectedMetrics = [...DEFAULT_DB_METRICS];
+    renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
+  };
+  const clearDbFields = () => {
+    state.dbSelectedMetrics = [];
+    renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
+  };
+  $('btn-db-reset-metrics')?.addEventListener('click', resetDbFields);
+  $('btn-db-clear-metrics')?.addEventListener('click', clearDbFields);
+  $('btn-map-fields-reset')?.addEventListener('click', resetDbFields);
+  $('btn-map-fields-clear')?.addEventListener('click', clearDbFields);
 
   // Tab 2
   document.querySelectorAll('[data-db-view]').forEach((btn) => btn.addEventListener('click', () => {
@@ -3476,20 +3642,37 @@ function bindEvents() {
     if ($('map-metric')) $('map-metric').value = 'csv_count';
     switchTab('map'); renderMap();
   });
-  $('btn-goto-builder')?.addEventListener('click', () => {
-    addAllImportedMetricsToSelection();
-    switchTab('analytics');
-  });
+  $('btn-goto-builder')?.addEventListener('click', () => { addAllImportedMetricsToSelection(); switchTab('analytics'); });
   $('btn-export-match-detail')?.addEventListener('click', exportBatchDetailCsv);
   $('btn-export-match-agg')?.addEventListener('click', exportBatchAggCsv);
 
-  // Tab 4: Builder, Filters, Imported Bridge, Charts, Crosstab, Exports
+  // Interactive 3-Step Guide in Tab 4
+  $('btn-step1-import')?.addEventListener('click', () => switchTab('matcher'));
+  $('btn-step1-sample')?.addEventListener('click', () => {
+    setRawMatrix(SAMPLE_DATA_ROWS.map((r) => [...r]), null);
+    runBatchMatch();
+    addAllImportedMetricsToSelection();
+    renderAnalyticsAll();
+  });
+  $('btn-step2-focus-patterns')?.addEventListener('click', () => $('quick-pattern-chips')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  $('btn-step2-add-imported')?.addEventListener('click', () => { addAllImportedMetricsToSelection(); renderAnalyticsAll(); });
+  $('btn-step3-chart')?.addEventListener('click', () => $('analytics-chart-svg')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  $('btn-step3-crosstab')?.addEventListener('click', () => $('crosstab-table')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  $('btn-step3-map')?.addEventListener('click', () => {
+    const sel = $('builder-map-col-sel')?.value || state.selectedMetrics[0] || 'pop_total';
+    state.mapMetric = sel;
+    if ($('map-metric')) $('map-metric').value = sel;
+    switchTab('map'); renderMap();
+  });
+
+  // Tab 4 Builder & Filters & Exports
   $('btn-goto-matcher')?.addEventListener('click', () => switchTab('matcher'));
   $('btn-add-all-imported')?.addEventListener('click', () => { addAllImportedMetricsToSelection(); renderAnalyticsAll(); });
   $('btn-imported-to-chart')?.addEventListener('click', () => {
     setChartType('stacked');
     if ($('chart-stack-group')) $('chart-stack-group').value = 'imported_cats';
     renderAnalyticsChart();
+    $('analytics-chart-svg')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
   document.querySelectorAll('[data-agg-unit]').forEach((btn) => btn.addEventListener('click', () => {
@@ -3499,7 +3682,6 @@ function bindEvents() {
   }));
   $('builder-ward-filter')?.addEventListener('change', (e) => { state.builderWard = e.target.value; renderAnalyticsAll(); });
 
-  // Filters
   $('builder-search')?.addEventListener('input', (e) => { state.filterSearch = e.target.value.trim(); renderBuilderTable(); renderAnalyticsChart(); });
   $('builder-filter-metric')?.addEventListener('change', (e) => { state.filterMetric = e.target.value; renderBuilderTable(); renderAnalyticsChart(); });
   $('builder-filter-op')?.addEventListener('change', (e) => {
@@ -3519,11 +3701,11 @@ function bindEvents() {
   $('btn-add-custom-metric')?.addEventListener('click', addCustomMetric);
   $('btn-clear-metrics')?.addEventListener('click', () => {
     state.selectedMetrics = [];
-    renderQuickPatterns(); renderBuilderChips(); renderBuilderTable();
+    renderQuickPatterns(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
   });
   $('btn-reset-metrics')?.addEventListener('click', () => {
     state.selectedMetrics = ['pop_total'];
-    renderQuickPatterns(); renderBuilderChips(); renderBuilderTable();
+    renderQuickPatterns(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
   });
   $('btn-builder-to-map')?.addEventListener('click', () => {
     const sel = $('builder-map-col-sel')?.value;
@@ -3532,24 +3714,20 @@ function bindEvents() {
     switchTab('map'); renderMap();
   });
 
-  // Exports
   $('btn-builder-export')?.addEventListener('click', exportBuilderCsv);
   $('btn-builder-export-xlsx')?.addEventListener('click', exportBuilderExcel);
   $('btn-builder-export-pptx')?.addEventListener('click', exportBuilderPptx);
   $('btn-builder-export-pdf')?.addEventListener('click', exportBuilderPdf);
   $('btn-export-ward-stats')?.addEventListener('click', exportWardStatsCsv);
 
-  // Charts
   document.querySelectorAll('[data-chart-type]').forEach((btn) => btn.addEventListener('click', () => setChartType(btn.dataset.chartType)));
   ['chart-bar-metric', 'chart-bar-order', 'chart-stack-group', 'chart-stack-mode', 'chart-combo-bar', 'chart-combo-line', 'chart-scatter-x', 'chart-scatter-y']
     .forEach((id) => $(id)?.addEventListener('change', renderAnalyticsChart));
 
-  // Crosstab
   ['crosstab-row', 'crosstab-col', 'crosstab-val', 'crosstab-mode'].forEach((id) => $(id)?.addEventListener('change', renderCrosstab));
   $('btn-export-crosstab-csv')?.addEventListener('click', exportCrosstabCsv);
   $('btn-export-crosstab-xlsx')?.addEventListener('click', exportCrosstabExcel);
 
-  // Compare
   $('compare-school-select')?.addEventListener('change', (e) => {
     const id = e.target.value;
     if (id && !state.compareIds.includes(id)) {
@@ -3585,7 +3763,7 @@ function setChartType(type) {
 }
 
 // ============================================================================
-// SVG Projection & Map
+// SVG Projection, Multi-Touch Pan/Pinch Zoom & Map Rendering
 // ============================================================================
 function setupProjection() {
   const b = state.bundle?.meta?.bounds || [135.40, 34.42, 135.59, 34.61];
@@ -3601,10 +3779,12 @@ function setupProjection() {
   state.viewBox = { x: 0, y: 0, w: W, h: H };
 }
 
-function zoomMap(factor) {
+function zoomMap(factor, centerRatioX = 0.5, centerRatioY = 0.5) {
   const vb = state.viewBox;
-  const nw = vb.w * factor, nh = vb.h * factor;
-  vb.x += (vb.w - nw) / 2; vb.y += (vb.h - nh) / 2;
+  const nw = Math.max(120, Math.min(state.baseBox.w * 1.5, vb.w * factor));
+  const nh = Math.max(120, Math.min(state.baseBox.h * 1.5, vb.h * factor));
+  vb.x += (vb.w - nw) * centerRatioX;
+  vb.y += (vb.h - nh) * centerRatioY;
   vb.w = nw; vb.h = nh;
   applyViewBox();
 }
@@ -3614,29 +3794,91 @@ function resetZoom() { state.viewBox = { ...state.baseBox }; applyViewBox(); }
 function applyViewBox() {
   const svg = $('sakai-map-svg');
   if (!svg) return;
-  svg.setAttribute('viewBox', `${state.viewBox.x.toFixed(1)} ${state.viewBox.y.toFixed(1)} ${state.viewBox.w.toFixed(1)} ${state.viewBox.h.toFixed(1)}`);
+  const { x, y, w, h } = state.viewBox;
+  svg.setAttribute('viewBox', `${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
 }
 
 function setupSvgPanZoom() {
   const svg = $('sakai-map-svg');
   if (!svg) return;
-  let dragging = false, startX = 0, startY = 0;
+  const pointers = new Map();
+  let dragStart = null;
+  let movedDist = 0;
+  let lastPinchDist = 0;
+
   svg.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('[data-dist-id]')) return;
-    dragging = true; startX = e.clientX; startY = e.clientY;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     svg.setPointerCapture(e.pointerId);
+    if (pointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY, target: e.target };
+      movedDist = 0;
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
   });
+
   svg.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const rect = svg.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    state.viewBox.x -= ((e.clientX - startX) / rect.width) * state.viewBox.w;
-    state.viewBox.y -= ((e.clientY - startY) / rect.height) * state.viewBox.h;
-    startX = e.clientX; startY = e.clientY;
-    applyViewBox();
+
+    if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist > 0 && dist > 0) {
+        const cx = ((pts[0].x + pts[1].x) / 2 - rect.left) / rect.width;
+        const cy = ((pts[0].y + pts[1].y) / 2 - rect.top) / rect.height;
+        zoomMap(lastPinchDist / dist, cx, cy);
+      }
+      lastPinchDist = dist;
+      movedDist = 999;
+    } else if (pointers.size === 1 && dragStart) {
+      const dxPx = e.clientX - prev.x;
+      const dyPx = e.clientY - prev.y;
+      movedDist += Math.hypot(dxPx, dyPx);
+      if (movedDist > 4) {
+        state.viewBox.x -= (dxPx / rect.width) * state.viewBox.w;
+        state.viewBox.y -= (dyPx / rect.height) * state.viewBox.h;
+        applyViewBox();
+      }
+    }
   });
-  svg.addEventListener('pointerup', () => { dragging = false; });
-  svg.addEventListener('wheel', (e) => { e.preventDefault(); zoomMap(e.deltaY > 0 ? 1.15 : 0.87); }, { passive: false });
+
+  const endPointer = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const wasSingleTap = pointers.size === 1 && movedDist <= 5 && dragStart;
+    const tapTarget = dragStart?.target;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinchDist = 0;
+    if (pointers.size === 0) dragStart = null;
+
+    if (wasSingleTap && tapTarget) {
+      const distEl = tapTarget.closest?.('[data-dist-id]');
+      if (distEl) {
+        const id = distEl.dataset.distId;
+        const f = (state.bundle?.[state.layerType] || []).find((x) => x.properties.id === id);
+        if (f) {
+          state.selectedId = id;
+          state.lastSelectedProps = f.properties;
+          renderMap();
+          renderInspector(f.properties);
+        }
+      }
+    }
+  };
+  svg.addEventListener('pointerup', endPointer);
+  svg.addEventListener('pointercancel', endPointer);
+
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const cx = rect.width ? (e.clientX - rect.left) / rect.width : 0.5;
+    const cy = rect.height ? (e.clientY - rect.top) / rect.height : 0.5;
+    zoomMap(e.deltaY > 0 ? 1.15 : 0.87, cx, cy);
+  }, { passive: false });
 }
 
 function geomToSvgPath(geometry) {
@@ -3650,12 +3892,23 @@ function geomToSvgPath(geometry) {
   return '';
 }
 
-function getColorScale(val, min, max) {
-  if (val === null || val === undefined || Number.isNaN(val)) return '#e2e8f0';
-  if (max <= min) return '#3b82f6';
-  const t = Math.max(0, Math.min(1, (val - min) / (max - min)));
-  const palette = ['#eff6ff', '#bfdbfe', '#60a5fa', '#2563eb', '#1e40af', '#1e3a8a'];
-  return palette[Math.min(palette.length - 1, Math.floor(t * palette.length))];
+function computeQuantileBins(vals, paletteColors) {
+  const sorted = [...vals].filter((v) => typeof v === 'number' && !Number.isNaN(v)).sort((a, b) => a - b);
+  if (sorted.length === 0) return { thresholds: [], getColor: () => '#e2e8f0' };
+  const n = paletteColors.length;
+  const thresholds = [];
+  for (let i = 1; i < n; i++) {
+    const idx = Math.min(sorted.length - 1, Math.floor((sorted.length * i) / n));
+    thresholds.push(sorted[idx]);
+  }
+  const getColor = (v) => {
+    if (v === null || v === undefined || Number.isNaN(v)) return '#e2e8f0';
+    for (let i = 0; i < thresholds.length; i++) {
+      if (v <= thresholds[i]) return paletteColors[i];
+    }
+    return paletteColors[n - 1];
+  };
+  return { min: sorted[0], max: sorted[sorted.length - 1], thresholds, getColor };
 }
 
 function renderWardChips() {
@@ -3683,8 +3936,8 @@ function renderMap() {
     const v = row.values[state.mapMetric];
     if (typeof v === 'number' && !Number.isNaN(v)) { valMap.set(row.id, v); vals.push(v); }
   });
-  const min = vals.length ? Math.min(...vals) : 0;
-  const max = vals.length ? Math.max(...vals) : 1;
+  const paletteColors = PALETTES[state.mapPalette] || PALETTES.heat;
+  const qBins = computeQuantileBins(vals, paletteColors);
   const metricDef = getAllMetricDefs().find((m) => m.key === state.mapMetric) || { label: state.mapMetric, unit: '', format: 'dec1' };
 
   let html = '<g class="layer-districts">';
@@ -3693,20 +3946,32 @@ function renderMap() {
     const d = geomToSvgPath(f.geometry);
     if (!d) return;
     const dim = state.mapWardFocus !== 'ALL' && p.ward !== state.mapWardFocus;
-    const fill = getColorScale(valMap.get(p.id), min, max);
+    const fill = qBins.getColor(valMap.get(p.id));
     const isSel = state.selectedId === p.id;
-    html += `<path d="${d}" data-dist-id="${esc(p.id)}" fill="${fill}" fill-opacity="${dim ? 0.2 : 0.78}" stroke="${isSel ? '#dc2626' : '#334155'}" stroke-width="${isSel ? 2.4 : 0.7}" style="cursor:pointer;" />`;
+    html += `<path d="${d}" data-dist-id="${esc(p.id)}" fill="${fill}" fill-opacity="${dim ? 0.22 : 0.85}" stroke="${isSel ? '#0f172a' : '#475569'}" stroke-width="${isSel ? 2.6 : 0.75}" style="cursor:pointer;" />`;
   });
   html += '</g>';
 
+  // High-contrast Ward boundaries (white halo + deep violet dash + ward name labels)
   if ($('chk-wards')?.checked && Array.isArray(state.bundle.wards)) {
     html += '<g class="layer-wards" pointer-events="none">';
     state.bundle.wards.forEach((wf) => {
       const d = geomToSvgPath(wf.geometry);
-      if (d) html += `<path d="${d}" fill="none" stroke="#0f172a" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.55" />`;
+      if (d) {
+        html += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="4.2" opacity="0.88" />`;
+        html += `<path d="${d}" fill="none" stroke="#5b21b6" stroke-width="2.1" stroke-dasharray="6 3" opacity="0.95" />`;
+      }
+    });
+    state.bundle.wards.forEach((wf) => {
+      const wp = wf.properties || {};
+      if (wp.centroid && wp.ward) {
+        const [wx, wy] = state.proj(wp.centroid[0], wp.centroid[1]);
+        html += `<text x="${wx.toFixed(1)}" y="${wy.toFixed(1)}" font-size="13" font-weight="800" text-anchor="middle" fill="#4c1d95" stroke="#ffffff" stroke-width="3.5" paint-order="stroke" opacity="0.92">${esc(wp.ward)}</text>`;
+      }
     });
     html += '</g>';
   }
+
   if ($('chk-railways')?.checked && state.bundle.railways) {
     html += '<g class="layer-railways" pointer-events="none">';
     (state.bundle.railways.lines || []).forEach((ln) => {
@@ -3714,7 +3979,7 @@ function renderMap() {
         const [x, y] = state.proj(c[0], c[1]);
         return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
       }).join('');
-      if (pts) html += `<path d="${pts}" fill="none" stroke="#475569" stroke-width="1.2" opacity="0.7" />`;
+      if (pts) html += `<path d="${pts}" fill="none" stroke="#334155" stroke-width="1.3" opacity="0.7" />`;
     });
     (state.bundle.railways.stations || []).forEach((st) => {
       const [x, y] = state.proj(st.lng, st.lat);
@@ -3722,6 +3987,7 @@ function renderMap() {
     });
     html += '</g>';
   }
+
   const showSchools = $('chk-schools')?.checked, showLabels = $('chk-labels')?.checked;
   if (showSchools || showLabels) {
     html += '<g class="layer-schools" pointer-events="none">';
@@ -3731,20 +3997,21 @@ function renderMap() {
       const lng = p.lng ?? p.centroid?.[0], lat = p.lat ?? p.centroid?.[1];
       if (!lng || !lat) return;
       const [x, y] = state.proj(lng, lat);
-      if (showSchools) html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#dc2626" stroke="#fff" stroke-width="0.8" />`;
+      if (showSchools) html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="#1d4ed8" stroke="#fff" stroke-width="0.9" />`;
       if (showLabels) {
         const shortName = (p.name || '').replace(/(小学校|中学校)$/, '');
-        html += `<text x="${x.toFixed(1)}" y="${(y - 4).toFixed(1)}" font-size="7.5" font-weight="600" text-anchor="middle" fill="#0f172a" stroke="#ffffff" stroke-width="2" paint-order="stroke">${esc(shortName)}</text>`;
+        html += `<text x="${x.toFixed(1)}" y="${(y - 4.5).toFixed(1)}" font-size="7.5" font-weight="700" text-anchor="middle" fill="#0f172a" stroke="#ffffff" stroke-width="2.2" paint-order="stroke">${esc(shortName)}</text>`;
       }
     });
     html += '</g>';
   }
+
   if ($('chk-matched-pins')?.checked && state.batchResults.length > 0) {
     html += '<g class="layer-matched" pointer-events="none">';
     state.batchResults.forEach((r) => {
       if (r.coord?.lng && r.coord?.lat) {
         const [x, y] = state.proj(r.coord.lng, r.coord.lat);
-        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#16a34a" stroke="#fff" stroke-width="1" />`;
+        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="#16a34a" stroke="#fff" stroke-width="1" />`;
       }
     });
     html += '</g>';
@@ -3768,48 +4035,109 @@ function renderMap() {
       tooltip.style.top = `${e.clientY - stage.top + 12}px`;
     });
     el.addEventListener('mouseleave', () => { if (tooltip) tooltip.style.display = 'none'; });
-    el.addEventListener('click', () => { state.selectedId = id; renderMap(); renderInspector(p); });
   });
 
+  // 5-Step Quantile Legend
   if ($('map-legend')) {
-    $('map-legend').innerHTML = `
-      <div style="font-weight:700;font-size:12px;margin-bottom:4px;">${esc(metricDef.label)}</div>
-      <div style="font-size:11px;color:var(--text-muted);">${fmtNum(min, metricDef.format)} 〜 ${fmtNum(max, metricDef.format)} ${esc(metricDef.unit || '')}</div>
-    `;
+    const th = qBins.thresholds;
+    let scaleHtml = '';
+    if (th.length === 4) {
+      const bounds = [qBins.min, th[0], th[1], th[2], th[3], qBins.max];
+      scaleHtml = `<div class="legend-scale">` + paletteColors.map((col, idx) => `
+        <div class="legend-item">
+          <span class="legend-swatch" style="background:${col};"></span>
+          <span>${fmtNum(bounds[idx], metricDef.format)} 〜 ${fmtNum(bounds[idx + 1], metricDef.format)} ${esc(metricDef.unit || '')}</span>
+        </div>
+      `).join('') + `</div>`;
+    }
+    $('map-legend').innerHTML = `<div style="font-weight:700;font-size:12px;">${esc(metricDef.label)}</div>${scaleHtml}`;
   }
+}
+
+// ============================================================================
+// Shared DB & Map Inspector Field Customizer
+// ============================================================================
+function renderDbFieldChips() {
+  const defs = getAllMetricDefs().filter((d) => !d.requiresBatch || state.batchResults.length > 0);
+  if ($('db-selected-count')) {
+    $('db-selected-count').textContent = `選択中: ${state.dbSelectedMetrics.length} 項目`;
+  }
+
+  const renderInto = (container, compact = false) => {
+    if (!container) return;
+    if (compact) {
+      container.innerHTML = defs.map((d) => {
+        const active = state.dbSelectedMetrics.includes(d.key);
+        return `<button type="button" class="metric-chip ${active ? 'active' : ''}" data-db-mkey="${esc(d.key)}" style="font-size:11px;padding:3px 7px;">${esc(d.label)}</button>`;
+      }).join('');
+    } else {
+      const grouped = new Map();
+      defs.forEach((d) => {
+        const g = d.group || 'その他';
+        if (!grouped.has(g)) grouped.set(g, []);
+        grouped.get(g).push(d);
+      });
+      let html = '';
+      grouped.forEach((items, gName) => {
+        html += `<div class="metric-group-label">${esc(gName)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">`;
+        items.forEach((d) => {
+          const active = state.dbSelectedMetrics.includes(d.key);
+          html += `<button type="button" class="metric-chip ${active ? 'active' : ''}" data-db-mkey="${esc(d.key)}">${esc(d.label)}</button>`;
+        });
+        html += '</div>';
+      });
+      container.innerHTML = html;
+    }
+
+    container.querySelectorAll('[data-db-mkey]').forEach((btn) => btn.addEventListener('click', () => {
+      const k = btn.dataset.dbMkey;
+      if (state.dbSelectedMetrics.includes(k)) state.dbSelectedMetrics = state.dbSelectedMetrics.filter((x) => x !== k);
+      else state.dbSelectedMetrics.push(k);
+      renderDbFieldChips();
+      renderDatabaseTable();
+      renderInspector(state.lastSelectedProps);
+    }));
+  };
+
+  renderInto($('db-metric-chips'), false);
+  renderInto($('map-inspector-fields'), true);
 }
 
 function renderInspector(p) {
   const box = $('map-inspector');
   if (!box) return;
   if (!p) {
-    box.innerHTML = '<div style="padding:14px;color:var(--text-muted);font-size:12.5px;">地図上の校区をクリックすると詳細データが表示されます。</div>';
+    box.innerHTML = '<div style="padding:14px;color:var(--text-muted);font-size:12.5px;">地図上の校区をクリックすると詳細データが表示されます。<br><small>左の「詳細パネルの表示項目を選ぶ」または「一覧データベース」で表示項目を自由に追加・削除できます。</small></div>';
     return;
   }
-  const pop014 = (Number(p.age_0_5) || 0) + (Number(p.age_6_11) || 0) + (Number(p.age_12_14) || 0);
+
+  const dataset = computeBuilderDataset(state.layerType, 'ALL');
+  const row = dataset.find((r) => r.id === p.id || r.name === p.name);
+  const defs = getAllMetricDefs();
+  const activeDefs = state.dbSelectedMetrics.map((k) => defs.find((d) => d.key === k)).filter(Boolean);
+
+  const cardsHtml = activeDefs.length > 0
+    ? activeDefs.map((d) => {
+        const val = row ? row.values[d.key] : p[d.key];
+        return `<div><span>${esc(d.label)}</span><strong>${fmtNum(val, d.format)} ${esc(d.unit || '')}</strong></div>`;
+      }).join('')
+    : '<div style="grid-column:1/-1;color:var(--text-muted);font-size:12px;">表示項目が0件です。左パネルの「詳細パネルの表示項目を選ぶ」から追加できます。</div>';
+
   box.innerHTML = `
     <div style="padding:14px;">
       <div style="font-size:11px;color:var(--primary);font-weight:700;">${esc(p.ward)}</div>
       <h2 style="margin:2px 0 8px;font-size:16px;">${esc(p.name)}</h2>
       ${p.jhs_str ? `<div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">進学先中学校: <strong>${esc(p.jhs_str)}</strong></div>` : ''}
-      <div class="inspector-grid">
-        <div><span>総人口</span><strong>${fmtNum(p.pop_total)}人</strong></div>
-        <div><span>年少(0-14歳)</span><strong>${fmtNum(pop014)}人</strong></div>
-        <div><span>老年(65歳以上)</span><strong>${fmtNum(p.age_65_plus)}人</strong></div>
-        <div><span>一般世帯数</span><strong>${fmtNum(p.households)}世帯</strong></div>
-        <div><span>6歳未満世帯</span><strong>${fmtNum(p.child_hh_u6)}世帯</strong></div>
-        <div><span>高齢単身世帯</span><strong>${fmtNum(p.elderly_single_hh)}世帯</strong></div>
-        <div><span>医科(近畿厚生局)</span><strong>${fmtNum(p.med_total)}施設</strong></div>
-        <div><span>歯科診療所</span><strong>${fmtNum(p.dental_count)}施設</strong></div>
-        <div><span>薬局</span><strong>${fmtNum(p.pharmacy_count)}施設</strong></div>
-        <div><span>訪問看護</span><strong>${fmtNum(p.visiting_nurse_count)}施設</strong></div>
-        <div><span>保育・幼稚園</span><strong>${fmtNum(p.childcare_count)}施設</strong></div>
-        <div><span>介護事業所</span><strong>${fmtNum(p.kaigo_count)}施設</strong></div>
-        <div><span>指定避難所</span><strong>${fmtNum(p.shelter_count)}箇所</strong></div>
-        <div><span>公園</span><strong>${fmtNum(p.park_count)}箇所</strong></div>
+      <div class="inspector-grid">${cardsHtml}</div>
+      <div class="inspector-custom-box">
+        <button type="button" class="btn btn-sm" id="btn-inspector-open-fields" style="width:100%;">表示項目を追加・削除する</button>
       </div>
     </div>
   `;
+  $('btn-inspector-open-fields')?.addEventListener('click', () => {
+    const det = $('map-fields-details');
+    if (det) { det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
 }
 
 function runMapQuickSearch() {
@@ -3823,6 +4151,7 @@ function runMapQuickSearch() {
   if (schoolHit && !/[0-9０-９番町丁]/.test(q)) {
     state.layerType = schoolHit.properties.name.endsWith('中学校') ? 'junior_high' : 'elementary';
     state.selectedId = schoolHit.properties.id;
+    state.lastSelectedProps = schoolHit.properties;
     renderMap(); renderInspector(schoolHit.properties);
     out.innerHTML = `<div class="quick-res-box"><strong>${esc(schoolHit.properties.name)}</strong> (${esc(schoolHit.properties.ward)}) を選択しました。</div>`;
     return;
@@ -3846,12 +4175,12 @@ function runMapQuickSearch() {
   const targetName = state.layerType === 'elementary' ? res.elementary : res.juniorHigh;
   if (targetName) {
     const f = (state.bundle[state.layerType] || []).find((x) => x.properties.name === targetName);
-    if (f) { state.selectedId = f.properties.id; renderMap(); renderInspector(f.properties); }
+    if (f) { state.selectedId = f.properties.id; state.lastSelectedProps = f.properties; renderMap(); renderInspector(f.properties); }
   }
 }
 
 // ============================================================================
-// Tab 2: Database
+// Tab 2: Database (Dynamic Columns)
 // ============================================================================
 function renderDatabaseTable() {
   const table = $('db-table');
@@ -3861,30 +4190,28 @@ function renderDatabaseTable() {
   const q = ($('db-search')?.value || '').trim();
 
   if (state.dbView === 'elementary' || state.dbView === 'junior_high') {
-    const rows = (state.bundle[state.dbView] || [])
-      .map((f) => f.properties)
-      .filter((p) => (ward === 'ALL' || p.ward === ward) && (!q || p.name.includes(q) || (p.address || '').includes(q)));
+    const dataset = computeBuilderDataset(state.dbView, ward).filter((r) => !q || r.name.includes(q) || (r.props.address || '').includes(q));
+    const defs = getAllMetricDefs();
+    const activeDefs = state.dbSelectedMetrics.map((k) => defs.find((d) => d.key === k)).filter(Boolean);
 
-    thead.innerHTML = `
-      <tr>
-        <th>区</th><th>学校名</th><th class="num">総人口</th><th class="num">年少(0-14)</th><th class="num">老年(65+)</th>
-        <th class="num">一般世帯</th><th class="num">医科</th><th class="num">歯科</th><th class="num">薬局</th><th class="num">訪看</th><th class="num">保育等</th><th class="num">介護</th>
-      </tr>
-    `;
-    tbody.innerHTML = rows.map((p) => {
-      const pop014 = (Number(p.age_0_5) || 0) + (Number(p.age_6_11) || 0) + (Number(p.age_12_14) || 0);
-      return `
-        <tr data-jump-id="${esc(p.id)}" style="cursor:pointer;">
-          <td>${esc(p.ward)}</td><td><strong>${esc(p.name)}</strong></td>
-          <td class="num">${fmtNum(p.pop_total)}</td><td class="num">${fmtNum(pop014)}</td><td class="num">${fmtNum(p.age_65_plus)}</td>
-          <td class="num">${fmtNum(p.households)}</td><td class="num">${fmtNum(p.med_total)}</td><td class="num">${fmtNum(p.dental_count)}</td>
-          <td class="num">${fmtNum(p.pharmacy_count)}</td><td class="num">${fmtNum(p.visiting_nurse_count)}</td>
-          <td class="num">${fmtNum(p.childcare_count)}</td><td class="num">${fmtNum(p.kaigo_count)}</td>
+    thead.innerHTML = `<tr><th>区</th><th>学校名</th>${activeDefs.map((d) => `<th class="num">${esc(d.label)}</th>`).join('')}</tr>`;
+    if (activeDefs.length === 0) {
+      tbody.innerHTML = dataset.map((r) => `<tr data-jump-id="${esc(r.id)}" style="cursor:pointer;"><td>${esc(r.ward)}</td><td><strong>${esc(r.name)}</strong></td></tr>`).join('');
+    } else {
+      tbody.innerHTML = dataset.map((r) => `
+        <tr data-jump-id="${esc(r.id)}" style="cursor:pointer;">
+          <td>${esc(r.ward)}</td>
+          <td><strong>${esc(r.name)}</strong></td>
+          ${activeDefs.map((d) => `<td class="num">${fmtNum(r.values[d.key], d.format)}</td>`).join('')}
         </tr>
-      `;
-    }).join('');
+      `).join('');
+    }
     tbody.querySelectorAll('[data-jump-id]').forEach((tr) => tr.addEventListener('click', () => {
-      state.layerType = state.dbView; state.selectedId = tr.dataset.jumpId; switchTab('map'); renderMap();
+      state.layerType = state.dbView;
+      state.selectedId = tr.dataset.jumpId;
+      const f = (state.bundle[state.dbView] || []).find((x) => x.properties.id === tr.dataset.jumpId);
+      state.lastSelectedProps = f?.properties || null;
+      switchTab('map'); renderMap(); renderInspector(state.lastSelectedProps);
     }));
   } else if (state.dbView === 'rules') {
     const rules = (state.bundle.elem_rules || []).filter((r) => (ward === 'ALL' || r.area_ward === ward) && (!q || r.town_raw.includes(q) || r.school.includes(q)));
@@ -3900,10 +4227,12 @@ function renderDatabaseTable() {
 function exportDatabaseCsv() {
   if (!state.bundle) return;
   const view = state.dbView === 'junior_high' ? 'junior_high' : 'elementary';
-  const rows = (state.bundle[view] || []).map((f) => f.properties);
-  const cols = ['ward', 'name', 'pop_total', 'age_0_5', 'age_6_11', 'age_12_14', 'age_15_64', 'age_65_plus', 'households', 'child_hh_u6', 'elderly_single_hh', 'med_total', 'dental_count', 'pharmacy_count', 'visiting_nurse_count', 'childcare_count', 'kaigo_count', 'shelter_count', 'park_count'];
-  const lines = [cols.join(',')];
-  rows.forEach((p) => lines.push(cols.map((c) => `"${String(p[c] ?? '').replace(/"/g, '""')}"`).join(',')));
+  const dataset = computeBuilderDataset(view, 'ALL');
+  const defs = getAllMetricDefs();
+  const activeDefs = state.dbSelectedMetrics.map((k) => defs.find((d) => d.key === k)).filter(Boolean);
+  const headers = ['区', '学校名', ...activeDefs.map((d) => d.label)];
+  const lines = [headers.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(',')];
+  dataset.forEach((r) => lines.push([r.ward, r.name, ...activeDefs.map((d) => r.values[d.key] ?? '')].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')));
   downloadText('\uFEFF' + lines.join('\n'), `sakai_${view}_database.csv`, 'text/csv;charset=utf-8');
 }
 
@@ -4047,6 +4376,7 @@ function runBatchMatch() {
   renderBatchKpis();
   renderBatchTable();
   populateSelectOptions();
+  renderDbFieldChips();
   renderAnalyticsAll();
 }
 
@@ -4115,8 +4445,27 @@ function exportBatchAggCsv() {
 }
 
 // ============================================================================
-// Tab 4: Free Builder, Filters, Quick Patterns, Crosstab, 4 Charts, Exports
+// Tab 4: Interactive Guide, Free Builder, Filters, Charts, Flexible Crosstab
 // ============================================================================
+function renderInteractiveGuide() {
+  const badge = $('guide-status-badge');
+  const s1 = $('step1-status-text');
+  const s2 = $('step2-status-text');
+  const btnImp = $('btn-step2-add-imported');
+  if (state.batchResults.length > 0) {
+    if (badge) badge.textContent = `公的データ ＋ 取込データ(${state.batchResults.length}件) 連携中`;
+    if (s1) s1.textContent = `取込データ ${state.batchResults.length}件（区分 ${state.catColIdxs.length}列 / 数値 ${state.numColConfigs.length}列）が読み込み済みです。`;
+    if (btnImp) btnImp.hidden = false;
+  } else {
+    if (badge) badge.textContent = '公的データ準備完了';
+    if (s1) s1.textContent = '現在は堺市公式・近畿厚生局の公的データを読み込み済みです。';
+    if (btnImp) btnImp.hidden = true;
+  }
+  if (s2) {
+    s2.textContent = `現在 ${state.selectedMetrics.length} 項目を選択中（下のボタンやチップで自由に追加・削除）`;
+  }
+}
+
 function populateSelectOptions() {
   const defs = getAllMetricDefs();
   const grouped = new Map();
@@ -4157,7 +4506,6 @@ function populateSelectOptions() {
   fillGrouped($('chart-scatter-x'), 'pop_total');
   fillGrouped($('chart-scatter-y'), 'med_total');
 
-  // Compare select
   const cmpSel = $('compare-school-select');
   if (cmpSel && state.bundle) {
     cmpSel.innerHTML = '<option value="">＋ 比較する小学校区を追加…</option>';
@@ -4169,7 +4517,7 @@ function populateSelectOptions() {
     });
   }
 
-  // Crosstab axes
+  // Flexible Crosstab axes & value selector
   const rowSel = $('crosstab-row'), colSel = $('crosstab-col'), valSel = $('crosstab-val');
   if (rowSel && colSel && valSel) {
     const prevR = rowSel.value, prevC = colSel.value, prevV = valSel.value;
@@ -4189,17 +4537,32 @@ function populateSelectOptions() {
       { value: 'medical4', label: '医療・介護（医科/歯科/薬局/訪看）' },
       { value: 'age3', label: '年齢3区分（年少/生産/老年）' },
       { value: 'housing_tenure', label: '住居所有（持ち家/借家）' },
+      { value: 'housing_type', label: '住宅建て方（一戸建/共同住宅）' },
+      { value: 'facilities4', label: '地域施設（保育/介護/避難所/公園）' },
       { value: 'ward', label: '行政区（7区）' },
       ...catCols
     ].map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
     if (prevC && Array.from(colSel.options).some((o) => o.value === prevC)) colSel.value = prevC;
     else if (catCols.length > 0) colSel.value = catCols[0].value;
 
-    const numCols = state.batchResults.length > 0
-      ? state.numColConfigs.map((cfg) => ({ value: `num_${cfg.idx}`, label: `[読込数値合計] ${state.headers[cfg.idx] || `列${cfg.idx + 1}`}` }))
-      : [];
-    valSel.innerHTML = [{ value: 'count', label: '件数・人数・施設数' }, ...numCols]
-      .map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+    // Value selector: Auto + ALL numeric metrics + imported numeric cols
+    valSel.innerHTML = '';
+    const autoOpt = document.createElement('option');
+    autoOpt.value = 'auto';
+    autoOpt.textContent = '列軸の標準値（件数・人口・施設数）';
+    valSel.appendChild(autoOpt);
+
+    grouped.forEach((items, groupName) => {
+      const og = document.createElement('optgroup');
+      og.label = groupName;
+      items.forEach((it) => {
+        const opt = document.createElement('option');
+        opt.value = `metric_${it.key}`;
+        opt.textContent = it.label;
+        og.appendChild(opt);
+      });
+      valSel.appendChild(og);
+    });
     if (prevV && Array.from(valSel.options).some((o) => o.value === prevV)) valSel.value = prevV;
   }
 }
@@ -4298,9 +4661,7 @@ function getFilteredBuilderDataset() {
     return true;
   });
 
-  if ($('builder-filter-status')) {
-    $('builder-filter-status').textContent = `表示: ${filtered.length} / ${raw.length} 件`;
-  }
+  if ($('builder-filter-status')) $('builder-filter-status').textContent = `表示: ${filtered.length} / ${raw.length} 件`;
   return filtered;
 }
 
@@ -4308,10 +4669,7 @@ function renderImportedDataCard() {
   const card = $('imported-data-card'), pills = $('imported-metric-pills');
   if (!card || !pills) return;
   const imported = getAllMetricDefs().filter((d) => d.isImported || d.requiresBatch);
-  if (state.batchResults.length === 0 || imported.length === 0) {
-    card.hidden = true;
-    return;
-  }
+  if (state.batchResults.length === 0 || imported.length === 0) { card.hidden = true; return; }
   card.hidden = false;
   pills.innerHTML = imported.map((d) => {
     const active = state.selectedMetrics.includes(d.key);
@@ -4321,7 +4679,7 @@ function renderImportedDataCard() {
     const k = btn.dataset.impKey;
     if (state.selectedMetrics.includes(k)) state.selectedMetrics = state.selectedMetrics.filter((x) => x !== k);
     else state.selectedMetrics.push(k);
-    renderImportedDataCard(); renderBuilderChips(); renderBuilderTable();
+    renderImportedDataCard(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
   }));
 }
 
@@ -4341,7 +4699,7 @@ function renderQuickPatterns() {
     const k = btn.dataset.patKey;
     if (state.selectedMetrics.includes(k)) state.selectedMetrics = state.selectedMetrics.filter((x) => x !== k);
     else state.selectedMetrics.push(k);
-    renderQuickPatterns(); renderBuilderChips(); renderBuilderTable();
+    renderQuickPatterns(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
   }));
 }
 
@@ -4365,7 +4723,7 @@ function addCustomMetric() {
   state.selectedMetrics.push(key);
   if ($('cm-name')) $('cm-name').value = '';
 
-  renderCustomMetricList(); populateSelectOptions(); renderBuilderChips(); renderBuilderTable(); renderAnalyticsChart();
+  renderCustomMetricList(); populateSelectOptions(); renderDbFieldChips(); renderBuilderChips(); renderBuilderTable(); renderAnalyticsChart(); renderInteractiveGuide();
 }
 
 function renderCustomMetricList() {
@@ -4381,12 +4739,13 @@ function renderCustomMetricList() {
     const k = btn.dataset.cmKey;
     state.customMetrics = state.customMetrics.filter((c) => c.key !== k);
     state.selectedMetrics = state.selectedMetrics.filter((s) => s !== k);
-    renderCustomMetricList(); populateSelectOptions(); renderBuilderChips(); renderBuilderTable(); renderAnalyticsChart();
+    renderCustomMetricList(); populateSelectOptions(); renderDbFieldChips(); renderBuilderChips(); renderBuilderTable(); renderAnalyticsChart(); renderInteractiveGuide();
   }));
 }
 
 function renderAnalyticsAll() {
   renderAnalyticsKpis();
+  renderInteractiveGuide();
   renderImportedDataCard();
   renderQuickPatterns();
   renderBuilderChips();
@@ -4441,7 +4800,7 @@ function renderBuilderChips() {
     const k = btn.dataset.metricKey;
     if (state.selectedMetrics.includes(k)) state.selectedMetrics = state.selectedMetrics.filter((x) => x !== k);
     else state.selectedMetrics.push(k);
-    renderQuickPatterns(); renderImportedDataCard(); renderBuilderChips(); renderBuilderTable();
+    renderQuickPatterns(); renderImportedDataCard(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
   }));
 }
 
@@ -4494,12 +4853,10 @@ function renderBuilderTable() {
 }
 
 // ============================================================================
-// 4-Mode SVG Visual Charts (Bar / Stacked / Combo / Scatter)
+// 4-Mode SVG Visual Charts
 // ============================================================================
 function renderAnalyticsChart() {
-  const svg = $('analytics-chart-svg');
-  const note = $('chart-summary-note');
-  const tooltip = $('chart-tooltip');
+  const svg = $('analytics-chart-svg'), note = $('chart-summary-note'), tooltip = $('chart-tooltip');
   if (!svg || !state.bundle) return;
 
   const dataset = getFilteredBuilderDataset();
@@ -4515,7 +4872,6 @@ function renderAnalyticsChart() {
   }
 
   let html = '';
-
   if (state.chartType === 'bar') {
     const key = $('chart-bar-metric')?.value || 'pop_total';
     const order = $('chart-bar-order')?.value || 'desc';
@@ -4527,26 +4883,18 @@ function renderAnalyticsChart() {
 
     const bw = Math.max(12, Math.floor(plotW / Math.max(sorted.length, 1)) - 8);
     const step = plotW / Math.max(sorted.length, 1);
-
-    // Gridlines
     for (let i = 0; i <= 4; i++) {
       const y = padT + (plotH * i) / 4;
-      const v = maxV * (1 - i / 4);
       html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
-      html += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748b">${fmtNum(v, def.format)}</text>`;
+      html += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748b">${fmtNum(maxV * (1 - i / 4), def.format)}</text>`;
     }
-
     sorted.forEach((r, i) => {
-      const v = r.values[key];
-      const bh = (v / maxV) * plotH;
-      const x = padL + i * step + (step - bw) / 2;
-      const y = padT + plotH - bh;
+      const v = r.values[key], bh = (v / maxV) * plotH;
+      const x = padL + i * step + (step - bw) / 2, y = padT + plotH - bh;
       const shortN = r.name.replace(/(小学校|中学校)$/, '').slice(0, 6);
       html += `<rect class="chart-hit" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="3" fill="#2563eb" data-tip="${esc(r.name)}: ${fmtNum(v, def.format)} ${esc(def.unit)}"/>`;
       html += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - padB + 14}" text-anchor="end" transform="rotate(-35 ${(x + bw / 2).toFixed(1)} ${H - padB + 14})" font-size="10" fill="#334155">${esc(shortN)}</text>`;
     });
-
-    // City average dashed line
     const avgY = padT + plotH - (avg / maxV) * plotH;
     html += `<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5 4"/>`;
     html += `<text x="${W - padR}" y="${avgY - 5}" text-anchor="end" font-size="10.5" font-weight="700" fill="#dc2626">平均: ${fmtNum(avg, def.format)} ${esc(def.unit)}</text>`;
@@ -4556,59 +4904,31 @@ function renderAnalyticsChart() {
     const grp = $('chart-stack-group')?.value || 'age3';
     const mode = $('chart-stack-mode')?.value || 'pct';
     let series = [];
-    if (grp === 'age3') {
-      series = [
-        { key: 'pop_0_14', label: '年少(0-14)', color: '#3b82f6' },
-        { key: 'age_15_64', label: '生産(15-64)', color: '#10b981' },
-        { key: 'age_65_plus', label: '老年(65+)', color: '#f59e0b' }
-      ];
-    } else if (grp === 'housing_tenure') {
-      series = [
-        { key: 'owned_homes', label: '持ち家', color: '#2563eb' },
-        { key: 'rented_homes', label: '借家', color: '#f97316' }
-      ];
-    } else if (grp === 'housing_type') {
-      series = [
-        { key: 'detached_homes', label: '一戸建', color: '#059669' },
-        { key: 'apartment_homes', label: '共同住宅', color: '#6366f1' }
-      ];
-    } else if (grp === 'medical4') {
-      series = [
-        { key: 'med_total', label: '医科', color: '#2563eb' },
-        { key: 'dental_count', label: '歯科', color: '#06b6d4' },
-        { key: 'pharmacy_count', label: '薬局', color: '#10b981' },
-        { key: 'visiting_nurse_count', label: '訪看', color: '#f59e0b' }
-      ];
-    } else if (grp === 'imported_cats') {
+    if (grp === 'age3') series = [{ key: 'pop_0_14', label: '年少(0-14)', color: '#3b82f6' }, { key: 'age_15_64', label: '生産(15-64)', color: '#10b981' }, { key: 'age_65_plus', label: '老年(65+)', color: '#f59e0b' }];
+    else if (grp === 'housing_tenure') series = [{ key: 'owned_homes', label: '持ち家', color: '#2563eb' }, { key: 'rented_homes', label: '借家', color: '#f97316' }];
+    else if (grp === 'housing_type') series = [{ key: 'detached_homes', label: '一戸建', color: '#059669' }, { key: 'apartment_homes', label: '共同住宅', color: '#6366f1' }];
+    else if (grp === 'medical4') series = [{ key: 'med_total', label: '医科', color: '#2563eb' }, { key: 'dental_count', label: '歯科', color: '#06b6d4' }, { key: 'pharmacy_count', label: '薬局', color: '#10b981' }, { key: 'visiting_nurse_count', label: '訪看', color: '#f59e0b' }];
+    else if (grp === 'imported_cats') {
       const palette = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
-      const dynCats = defs.filter((d) => d.isDynamicCat).slice(0, 7);
-      series = dynCats.map((d, i) => ({ key: d.key, label: d.catVal, color: palette[i % palette.length] }));
+      series = defs.filter((d) => d.isDynamicCat).slice(0, 7).map((d, i) => ({ key: d.key, label: d.catVal, color: palette[i % palette.length] }));
     }
-
     if (series.length === 0) {
       svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#64748b" font-size="13">取り込みデータの区分列がまだありません（タブ3で読み込んでください）。</text>`;
       return;
     }
-
     const items = dataset.slice(0, 15);
     const maxSum = mode === 'pct' ? 100 : Math.max(...items.map((r) => series.reduce((s, sr) => s + (r.values[sr.key] || 0), 0)), 1);
-    const step = plotW / Math.max(items.length, 1);
-    const bw = Math.max(12, Math.floor(step) - 8);
-
-    // Legend top
+    const step = plotW / Math.max(items.length, 1), bw = Math.max(12, Math.floor(step) - 8);
     series.forEach((sr, idx) => {
       const lx = padL + idx * 105;
       html += `<rect x="${lx}" y="8" width="10" height="10" rx="2" fill="${sr.color}"/><text x="${lx + 14}" y="17" font-size="10.5" fill="#334155">${esc(sr.label)}</text>`;
     });
-
     items.forEach((r, i) => {
       const tot = series.reduce((s, sr) => s + (r.values[sr.key] || 0), 0) || 1;
       let curY = padT + plotH;
       const x = padL + i * step + (step - bw) / 2;
       series.forEach((sr) => {
-        const rawV = r.values[sr.key] || 0;
-        const val = mode === 'pct' ? (rawV / tot) * 100 : rawV;
-        const h = (val / maxSum) * plotH;
+        const rawV = r.values[sr.key] || 0, val = mode === 'pct' ? (rawV / tot) * 100 : rawV, h = (val / maxSum) * plotH;
         curY -= h;
         html += `<rect class="chart-hit" x="${x.toFixed(1)}" y="${curY.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" fill="${sr.color}" data-tip="${esc(r.name)} / ${esc(sr.label)}: ${fmtNum(rawV)} (${fmtNum((rawV / tot) * 100, 'dec1')}%)"/>`;
       });
@@ -4618,43 +4938,30 @@ function renderAnalyticsChart() {
     if (note) note.textContent = mode === 'pct' ? '100% 構成比積み上げ（上位15表示）' : '実数積み上げ';
 
   } else if (state.chartType === 'combo') {
-    const bKey = $('chart-combo-bar')?.value || 'pop_total';
-    const lKey = $('chart-combo-line')?.value || 'aging_rate';
+    const bKey = $('chart-combo-bar')?.value || 'pop_total', lKey = $('chart-combo-line')?.value || 'aging_rate';
     const bDef = defs.find((d) => d.key === bKey) || { label: bKey, unit: '', format: 'int' };
     const lDef = defs.find((d) => d.key === lKey) || { label: lKey, unit: '', format: 'dec1' };
-
     const items = [...dataset].sort((a, b) => (b.values[bKey] || 0) - (a.values[bKey] || 0)).slice(0, 15);
-    const maxB = Math.max(...items.map((r) => r.values[bKey] || 0), 1);
-    const maxL = Math.max(...items.map((r) => r.values[lKey] || 0), 1);
-    const step = plotW / Math.max(items.length, 1);
-    const bw = Math.max(12, Math.floor(step) - 8);
+    const maxB = Math.max(...items.map((r) => r.values[bKey] || 0), 1), maxL = Math.max(...items.map((r) => r.values[lKey] || 0), 1);
+    const step = plotW / Math.max(items.length, 1), bw = Math.max(12, Math.floor(step) - 8);
 
-    // Legend
     html += `<rect x="${padL}" y="8" width="10" height="10" fill="#93c5fd"/><text x="${padL + 14}" y="17" font-size="10.5" fill="#1e40af">棒(左軸): ${esc(bDef.label)}</text>`;
     html += `<line x1="${padL + 220}" y1="13" x2="${padL + 240}" y2="13" stroke="#dc2626" stroke-width="2.5"/><text x="${padL + 245}" y="17" font-size="10.5" fill="#dc2626">折線(右軸): ${esc(lDef.label)}</text>`;
-
-    // Left/Right axis ticks
     for (let i = 0; i <= 4; i++) {
       const y = padT + (plotH * i) / 4;
       html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
       html += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#2563eb">${fmtNum(maxB * (1 - i / 4), bDef.format)}</text>`;
       html += `<text x="${W - padR + 6}" y="${y + 4}" text-anchor="start" font-size="10" fill="#dc2626">${fmtNum(maxL * (1 - i / 4), lDef.format)}</text>`;
     }
-
     const pts = [];
     items.forEach((r, i) => {
-      const bv = r.values[bKey] || 0, lv = r.values[lKey] || 0;
-      const bh = (bv / maxB) * plotH;
-      const x = padL + i * step + (step - bw) / 2;
-      const y = padT + plotH - bh;
-      const cx = x + bw / 2;
-      const ly = padT + plotH - (lv / maxL) * plotH;
+      const bv = r.values[bKey] || 0, lv = r.values[lKey] || 0, bh = (bv / maxB) * plotH;
+      const x = padL + i * step + (step - bw) / 2, y = padT + plotH - bh, cx = x + bw / 2, ly = padT + plotH - (lv / maxL) * plotH;
       pts.push(`${cx.toFixed(1)},${ly.toFixed(1)}`);
       html += `<rect class="chart-hit" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="3" fill="#93c5fd" stroke="#3b82f6" data-tip="${esc(r.name)} | ${esc(bDef.label)}: ${fmtNum(bv, bDef.format)} / ${esc(lDef.label)}: ${fmtNum(lv, lDef.format)}"/>`;
       const shortN = r.name.replace(/(小学校|中学校)$/, '').slice(0, 6);
       html += `<text x="${cx.toFixed(1)}" y="${H - padB + 14}" text-anchor="end" transform="rotate(-35 ${cx.toFixed(1)} ${H - padB + 14})" font-size="10" fill="#334155">${esc(shortN)}</text>`;
     });
-
     html += `<polyline fill="none" stroke="#dc2626" stroke-width="2.5" points="${pts.join(' ')}"/>`;
     items.forEach((r, i) => {
       const [cx, ly] = pts[i].split(',');
@@ -4663,29 +4970,21 @@ function renderAnalyticsChart() {
     if (note) note.textContent = `2軸複合チャート（左: ${bDef.label} / 右: ${lDef.label}）`;
 
   } else if (state.chartType === 'scatter') {
-    const xKey = $('chart-scatter-x')?.value || 'pop_total';
-    const yKey = $('chart-scatter-y')?.value || 'med_total';
+    const xKey = $('chart-scatter-x')?.value || 'pop_total', yKey = $('chart-scatter-y')?.value || 'med_total';
     const xDef = defs.find((d) => d.key === xKey) || { label: xKey, unit: '', format: 'int' };
     const yDef = defs.find((d) => d.key === yKey) || { label: yKey, unit: '', format: 'int' };
-
     const pts = dataset.filter((r) => typeof r.values[xKey] === 'number' && typeof r.values[yKey] === 'number');
-    const maxX = Math.max(...pts.map((r) => r.values[xKey]), 1);
-    const maxY = Math.max(...pts.map((r) => r.values[yKey]), 1);
+    const maxX = Math.max(...pts.map((r) => r.values[xKey]), 1), maxY = Math.max(...pts.map((r) => r.values[yKey]), 1);
     const avgX = pts.length ? pts.reduce((s, r) => s + r.values[xKey], 0) / pts.length : 0;
     const avgY = pts.length ? pts.reduce((s, r) => s + r.values[yKey], 0) / pts.length : 0;
-
-    // Axes & 4-quadrant average lines
     html += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="#f8fafc" stroke="#cbd5e1"/>`;
-    const axX = padL + (avgX / maxX) * plotW;
-    const axY = padT + plotH - (avgY / maxY) * plotH;
+    const axX = padL + (avgX / maxX) * plotW, axY = padT + plotH - (avgY / maxY) * plotH;
     html += `<line x1="${axX.toFixed(1)}" y1="${padT}" x2="${axX.toFixed(1)}" y2="${padT + plotH}" stroke="#dc2626" stroke-dasharray="4 4" stroke-width="1.4"/>`;
     html += `<line x1="${padL}" y1="${axY.toFixed(1)}" x2="${padL + plotW}" y2="${axY.toFixed(1)}" stroke="#dc2626" stroke-dasharray="4 4" stroke-width="1.4"/>`;
     html += `<text x="${padL + plotW / 2}" y="${H - 18}" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">X: ${esc(xDef.label)} (${esc(xDef.unit)})</text>`;
     html += `<text x="16" y="${padT + plotH / 2}" text-anchor="middle" transform="rotate(-90 16 ${padT + plotH / 2})" font-size="11" font-weight="700" fill="#334155">Y: ${esc(yDef.label)} (${esc(yDef.unit)})</text>`;
-
     pts.forEach((r) => {
-      const cx = padL + (r.values[xKey] / maxX) * plotW;
-      const cy = padT + plotH - (r.values[yKey] / maxY) * plotH;
+      const cx = padL + (r.values[xKey] / maxX) * plotW, cy = padT + plotH - (r.values[yKey] / maxY) * plotH;
       html += `<circle class="chart-hit" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="#2563eb" fill-opacity="0.72" stroke="#fff" stroke-width="1" data-tip="${esc(r.name)} (${esc(r.ward)})<br>${esc(xDef.label)}: ${fmtNum(r.values[xKey], xDef.format)} / ${esc(yDef.label)}: ${fmtNum(r.values[yKey], yDef.format)}"/>`;
     });
     if (note) note.textContent = `全${pts.length}件の相関・市平均4象限（赤破線＝X/Yそれぞれの平均）`;
@@ -4693,55 +4992,53 @@ function renderAnalyticsChart() {
 
   svg.innerHTML = html;
   svg.querySelectorAll('.chart-hit').forEach((el) => {
-    el.addEventListener('mouseenter', () => {
-      if (!tooltip) return;
-      tooltip.innerHTML = el.dataset.tip;
-      tooltip.style.display = 'block';
-    });
+    el.addEventListener('mouseenter', () => { if (tooltip) { tooltip.innerHTML = el.dataset.tip; tooltip.style.display = 'block'; } });
     el.addEventListener('mousemove', (e) => {
       if (!tooltip) return;
       const wrap = svg.parentElement.getBoundingClientRect();
-      tooltip.style.left = `${e.clientX - wrap.left + 12}px`;
-      tooltip.style.top = `${e.clientY - wrap.top + 12}px`;
+      tooltip.style.left = `${e.clientX - wrap.left + 12}px`; tooltip.style.top = `${e.clientY - wrap.top + 12}px`;
     });
     el.addEventListener('mouseleave', () => { if (tooltip) tooltip.style.display = 'none'; });
   });
 }
 
 // ============================================================================
-// 2-Axis Cross-Tabulation
+// Flexible 2-Axis Cross-Tabulation (Any Row × Any Col × Any Metric × 5 Modes)
 // ============================================================================
 function renderCrosstab() {
   const table = $('crosstab-table');
   if (!table || !state.bundle) return;
   const rowAxis = $('crosstab-row')?.value || 'ward';
   const colAxis = $('crosstab-col')?.value || 'medical4';
-  const valMode = $('crosstab-val')?.value || 'count';
+  const valMode = $('crosstab-val')?.value || 'auto';
   const dispMode = $('crosstab-mode')?.value || 'abs';
 
-  // Determine col categories
   let colCats = [];
   if (colAxis === 'medical4') colCats = ['医科', '歯科', '薬局', '訪問看護'];
   else if (colAxis === 'age3') colCats = ['年少(0-14)', '生産(15-64)', '老年(65+)'];
   else if (colAxis === 'housing_tenure') colCats = ['持ち家', '借家'];
+  else if (colAxis === 'housing_type') colCats = ['一戸建', '共同住宅'];
+  else if (colAxis === 'facilities4') colCats = ['保育等', '介護', '避難所', '公園'];
   else if (colAxis === 'ward') colCats = [...WARDS];
   else if (colAxis.startsWith('cat_') && state.batchResults.length > 0) {
     const cIdx = parseInt(colAxis.slice(4), 10);
     colCats = Array.from(new Set(state.batchResults.map((r) => String(r.rawRow?.[cIdx] ?? '').trim() || '(空欄)'))).slice(0, 15);
   }
 
-  // Build row buckets
-  const matrix = new Map(); // rowKey -> Map(colKey -> number)
+  const matrix = new Map();
+  const counts = new Map(); // For average calculation
   const ensureRow = (rk) => {
-    if (!matrix.has(rk)) matrix.set(rk, new Map(colCats.map((c) => [c, 0])));
+    if (!matrix.has(rk)) {
+      matrix.set(rk, new Map(colCats.map((c) => [c, 0])));
+      counts.set(rk, new Map(colCats.map((c) => [c, 0])));
+    }
     return matrix.get(rk);
   };
 
   if (rowAxis.startsWith('cat_') || colAxis.startsWith('cat_')) {
-    // Batch-driven crosstab
     const rCatIdx = rowAxis.startsWith('cat_') ? parseInt(rowAxis.slice(4), 10) : -1;
     const cCatIdx = colAxis.startsWith('cat_') ? parseInt(colAxis.slice(4), 10) : -1;
-    const nIdx = valMode.startsWith('num_') ? parseInt(valMode.slice(4), 10) : -1;
+    const numIdx = valMode.startsWith('metric_num_') ? parseInt(valMode.split('_')[2], 10) : -1;
 
     state.batchResults.forEach((r) => {
       const rk = rCatIdx >= 0 ? (String(r.rawRow?.[rCatIdx] ?? '').trim() || '(空欄)')
@@ -4750,36 +5047,55 @@ function renderCrosstab() {
             : (r.juniorHigh || '未判定');
       const ck = cCatIdx >= 0 ? (String(r.rawRow?.[cCatIdx] ?? '').trim() || '(空欄)') : (r.ward || '不明');
       if (!colCats.includes(ck)) return;
-      const inc = nIdx >= 0 ? (Number(String(r.rawRow?.[nIdx] ?? '').replace(/,/g, '').trim()) || 0) : 1;
+      const inc = numIdx >= 0 ? (Number(String(r.rawRow?.[numIdx] ?? '').replace(/,/g, '').trim()) || 0) : 1;
       const m = ensureRow(rk);
+      const cm = counts.get(rk);
       m.set(ck, (m.get(ck) || 0) + inc);
+      cm.set(ck, (cm.get(ck) || 0) + 1);
     });
   } else {
-    // Official DB crosstab
     const unit = rowAxis === 'ward' ? 'ward' : (rowAxis === 'junior_high' ? 'junior_high' : 'elementary');
     const dataset = computeBuilderDataset(unit, state.builderWard);
+    const metricKey = valMode.startsWith('metric_') ? valMode.slice(7) : null;
+
     dataset.forEach((d) => {
       const m = ensureRow(d.name);
-      if (colAxis === 'medical4') {
-        m.set('医科', d.values.med_total || 0);
-        m.set('歯科', d.values.dental_count || 0);
-        m.set('薬局', d.values.pharmacy_count || 0);
-        m.set('訪問看護', d.values.visiting_nurse_count || 0);
+      const cm = counts.get(d.name);
+      if (metricKey && colAxis === 'ward') {
+        if (colCats.includes(d.ward)) {
+          m.set(d.ward, (m.get(d.ward) || 0) + (d.values[metricKey] || 0));
+          cm.set(d.ward, (cm.get(d.ward) || 0) + 1);
+        }
+      } else if (colAxis === 'medical4') {
+        [['医科', 'med_total'], ['歯科', 'dental_count'], ['薬局', 'pharmacy_count'], ['訪問看護', 'visiting_nurse_count']].forEach(([lbl, k]) => {
+          m.set(lbl, d.values[k] || 0); cm.set(lbl, 1);
+        });
       } else if (colAxis === 'age3') {
-        m.set('年少(0-14)', d.values.pop_0_14 || 0);
-        m.set('生産(15-64)', d.values.age_15_64 || 0);
-        m.set('老年(65+)', d.values.age_65_plus || 0);
+        [['年少(0-14)', 'pop_0_14'], ['生産(15-64)', 'age_15_64'], ['老年(65+)', 'age_65_plus']].forEach(([lbl, k]) => {
+          m.set(lbl, d.values[k] || 0); cm.set(lbl, 1);
+        });
       } else if (colAxis === 'housing_tenure') {
-        m.set('持ち家', d.values.owned_homes || 0);
-        m.set('借家', d.values.rented_homes || 0);
-      } else if (colAxis === 'ward') {
-        if (colCats.includes(d.ward)) m.set(d.ward, (m.get(d.ward) || 0) + (d.values.pop_total || 0));
+        [['持ち家', 'owned_homes'], ['借家', 'rented_homes']].forEach(([lbl, k]) => {
+          m.set(lbl, d.values[k] || 0); cm.set(lbl, 1);
+        });
+      } else if (colAxis === 'housing_type') {
+        [['一戸建', 'detached_homes'], ['共同住宅', 'apartment_homes']].forEach(([lbl, k]) => {
+          m.set(lbl, d.values[k] || 0); cm.set(lbl, 1);
+        });
+      } else if (colAxis === 'facilities4') {
+        [['保育等', 'childcare_count'], ['介護', 'kaigo_count'], ['避難所', 'shelter_count'], ['公園', 'park_count']].forEach(([lbl, k]) => {
+          m.set(lbl, d.values[k] || 0); cm.set(lbl, 1);
+        });
+      } else if (colAxis === 'ward' && colCats.includes(d.ward)) {
+        m.set(d.ward, (m.get(d.ward) || 0) + (d.values.pop_total || 0));
+        cm.set(d.ward, (cm.get(d.ward) || 0) + 1);
       }
     });
   }
 
   const rowKeys = Array.from(matrix.keys());
   const colTotals = colCats.map((c) => rowKeys.reduce((s, rk) => s + (matrix.get(rk).get(c) || 0), 0));
+  const colCounts = colCats.map((c) => rowKeys.reduce((s, rk) => s + (counts.get(rk).get(c) || 0), 0));
   const grandTotal = colTotals.reduce((a, b) => a + b, 0);
 
   const thead = table.querySelector('thead'), tbody = table.querySelector('tbody');
@@ -4787,29 +5103,35 @@ function renderCrosstab() {
 
   const exportRows = [['行軸', ...colCats, '合計']];
   tbody.innerHTML = rowKeys.map((rk) => {
-    const rowMap = matrix.get(rk);
+    const rowMap = matrix.get(rk), cntMap = counts.get(rk);
     const rSum = colCats.reduce((s, c) => s + (rowMap.get(c) || 0), 0);
+    const rCnt = colCats.reduce((s, c) => s + (cntMap.get(c) || 0), 0);
     const cells = colCats.map((c, ci) => {
-      const raw = rowMap.get(c) || 0;
+      const raw = rowMap.get(c) || 0, cnt = cntMap.get(c) || 0;
+      if (dispMode === 'avg') return cnt > 0 ? fmtNum(raw / cnt, 'dec1') : '0.0';
       if (dispMode === 'row_pct') return rSum > 0 ? `${((raw / rSum) * 100).toFixed(1)}%` : '0.0%';
       if (dispMode === 'col_pct') return colTotals[ci] > 0 ? `${((raw / colTotals[ci]) * 100).toFixed(1)}%` : '0.0%';
+      if (dispMode === 'total_pct') return grandTotal > 0 ? `${((raw / grandTotal) * 100).toFixed(1)}%` : '0.0%';
       return fmtNum(raw);
     });
-    const totStr = dispMode === 'row_pct' ? '100.0%' : dispMode === 'col_pct' ? (grandTotal > 0 ? `${((rSum / grandTotal) * 100).toFixed(1)}%` : '0.0%') : fmtNum(rSum);
+    const totStr = dispMode === 'avg' ? (rCnt > 0 ? fmtNum(rSum / rCnt, 'dec1') : '0.0')
+      : dispMode === 'row_pct' ? '100.0%'
+        : (dispMode === 'col_pct' || dispMode === 'total_pct') ? (grandTotal > 0 ? `${((rSum / grandTotal) * 100).toFixed(1)}%` : '0.0%')
+          : fmtNum(rSum);
     exportRows.push([rk, ...cells, totStr]);
     return `<tr><th><strong>${esc(rk)}</strong></th>${cells.map((v) => `<td class="num">${esc(v)}</td>`).join('')}<td class="num"><strong>${esc(totStr)}</strong></td></tr>`;
   }).join('') + `
     <tr style="background:var(--surface-subtle);font-weight:700;">
       <th>総計</th>
-      ${colTotals.map((ct) => `<td class="num">${dispMode === 'col_pct' ? '100.0%' : fmtNum(ct)}</td>`).join('')}
-      <td class="num">${fmtNum(grandTotal)}</td>
+      ${colTotals.map((ct, ci) => `<td class="num">${dispMode === 'col_pct' ? '100.0%' : dispMode === 'avg' ? (colCounts[ci] > 0 ? fmtNum(ct / colCounts[ci], 'dec1') : '0.0') : dispMode === 'total_pct' ? (grandTotal > 0 ? `${((ct / grandTotal) * 100).toFixed(1)}%` : '0.0%') : fmtNum(ct)}</td>`).join('')}
+      <td class="num">${dispMode === 'total_pct' ? '100.0%' : fmtNum(grandTotal)}</td>
     </tr>
   `;
   state.crosstabLastMatrix = exportRows;
 }
 
 // ============================================================================
-// Ward Chart & School Comparison
+// Ward Chart, School Comparison & Exports
 // ============================================================================
 function renderWardChart() {
   const box = $('ward-chart-box');
@@ -4822,12 +5144,9 @@ function renderWardChart() {
     return `
       <div style="margin-bottom:8px;">
         <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;">
-          <strong>${esc(r.ward)}</strong>
-          <span>${fmtNum(pop)}人 (年少 ${fmtNum(p014)} / 老年 ${fmtNum(p65)})</span>
+          <strong>${esc(r.ward)}</strong><span>${fmtNum(pop)}人 (年少 ${fmtNum(p014)} / 老年 ${fmtNum(p65)})</span>
         </div>
-        <div style="height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden;">
-          <div style="width:${wPct}%;height:100%;background:var(--primary);"></div>
-        </div>
+        <div style="height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden;"><div style="width:${wPct}%;height:100%;background:var(--primary);"></div></div>
       </div>
     `;
   }).join('');
@@ -4854,33 +5173,23 @@ function renderCompareTable() {
   `;
 }
 
-// ============================================================================
-// Exports: CSV / Excel (.xlsx) / PowerPoint (.pptx) / PDF (Print)
-// ============================================================================
 function getBuilderExportAoa() {
   const dataset = getFilteredBuilderDataset();
   const defs = getAllMetricDefs();
   const activeDefs = state.selectedMetrics.map((k) => defs.find((d) => d.key === k)).filter(Boolean);
-  const headers = ['区', '名称', ...activeDefs.map((d) => d.label)];
-  const rows = dataset.map((row) => [row.ward, row.name, ...activeDefs.map((d) => row.values[d.key] ?? '')]);
-  return [headers, ...rows];
+  return [['区', '名称', ...activeDefs.map((d) => d.label)], ...dataset.map((row) => [row.ward, row.name, ...activeDefs.map((d) => row.values[d.key] ?? '')])];
 }
 
 function exportBuilderCsv() {
-  const aoa = getBuilderExportAoa();
-  const lines = aoa.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','));
+  const lines = getBuilderExportAoa().map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','));
   downloadText('\uFEFF' + lines.join('\n'), `sakai_${state.aggUnit}_stats.csv`, 'text/csv;charset=utf-8');
 }
 
 function exportBuilderExcel() {
   if (!window.XLSX) return alert('Excel出力ライブラリが読み込まれていません。');
   const wb = window.XLSX.utils.book_new();
-  const ws1 = window.XLSX.utils.aoa_to_sheet(getBuilderExportAoa());
-  window.XLSX.utils.book_append_sheet(wb, ws1, '自由統計集計');
-  if (state.crosstabLastMatrix.length > 0) {
-    const ws2 = window.XLSX.utils.aoa_to_sheet(state.crosstabLastMatrix);
-    window.XLSX.utils.book_append_sheet(wb, ws2, 'クロス集計');
-  }
+  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(getBuilderExportAoa()), '自由統計集計');
+  if (state.crosstabLastMatrix.length > 0) window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(state.crosstabLastMatrix), 'クロス集計');
   window.XLSX.writeFile(wb, `sakai_school_district_stats_${state.aggUnit}.xlsx`);
 }
 
@@ -4888,18 +5197,15 @@ function svgToPngDataUrl(svgEl) {
   return new Promise((resolve) => {
     try {
       const xml = new XMLSerializer().serializeToString(svgEl);
-      const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(svgBlob);
+      const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
         canvas.width = 1200; canvas.height = 520;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL('image/png'));
+        URL.revokeObjectURL(url); resolve(canvas.toDataURL('image/png'));
       };
       img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
       img.src = url;
@@ -4908,66 +5214,46 @@ function svgToPngDataUrl(svgEl) {
 }
 
 async function exportBuilderPptx() {
-  if (!window.PptxGenJS) return alert('PowerPoint出力ライブラリ (PptxGenJS) が読み込まれていません。');
+  if (!window.PptxGenJS) return alert('PowerPoint出力ライブラリが読み込まれていません。');
   const pptx = new window.PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
-  const nowStr = new Date().toLocaleString('ja-JP');
-
-  // Slide 1: Cover
   const s1 = pptx.addSlide();
   s1.background = { color: '1E3A8A' };
   s1.addText('堺市 小中学校区 統計分析レポート', { x: 0.8, y: 1.8, w: 8.4, h: 1.0, fontSize: 30, bold: true, color: 'FFFFFF' });
-  s1.addText(`集計単位: ${state.aggUnit} / エリア: ${state.builderWard}\n作成日時: ${nowStr}`, { x: 0.8, y: 3.1, w: 8.4, h: 1.0, fontSize: 15, color: 'DBEAFE' });
+  s1.addText(`集計単位: ${state.aggUnit} / エリア: ${state.builderWard}\n作成日時: ${new Date().toLocaleString('ja-JP')}`, { x: 0.8, y: 3.1, w: 8.4, h: 1.0, fontSize: 15, color: 'DBEAFE' });
 
-  // Slide 2: Chart
   const s2 = pptx.addSlide();
   s2.addText('ビジュアルグラフ分析', { x: 0.5, y: 0.3, w: 9, h: 0.5, fontSize: 20, bold: true, color: '0F172A' });
-  const chartSvg = $('analytics-chart-svg');
-  const pngData = chartSvg ? await svgToPngDataUrl(chartSvg) : null;
-  if (pngData) {
-    s2.addImage({ data: pngData, x: 0.5, y: 0.9, w: 9.0, h: 4.1 });
-  }
+  const pngData = $('analytics-chart-svg') ? await svgToPngDataUrl($('analytics-chart-svg')) : null;
+  if (pngData) s2.addImage({ data: pngData, x: 0.5, y: 0.9, w: 9.0, h: 4.1 });
 
-  // Slide 3: Data Table (Top 16 rows)
   const s3 = pptx.addSlide();
   s3.addText('統計集計一覧（上位16件）', { x: 0.5, y: 0.3, w: 9, h: 0.5, fontSize: 20, bold: true, color: '0F172A' });
   const aoa = getBuilderExportAoa().slice(0, 17).map((row) => row.slice(0, 8).map((c) => String(c ?? '')));
-  s3.addTable(aoa, {
-    x: 0.4, y: 0.9, w: 9.2, fontSize: 9,
-    border: { pt: 0.5, color: 'CBD5E1' },
-    fill: { color: 'FFFFFF' },
-    rowH: 0.27
-  });
-
+  s3.addTable(aoa, { x: 0.4, y: 0.9, w: 9.2, fontSize: 9, border: { pt: 0.5, color: 'CBD5E1' }, fill: { color: 'FFFFFF' }, rowH: 0.27 });
   await pptx.writeFile({ fileName: `sakai_school_district_report_${state.aggUnit}.pptx` });
 }
 
 function exportBuilderPdf() {
-  const meta = $('print-report-meta');
-  if (meta) {
-    meta.textContent = `出力日時: ${new Date().toLocaleString('ja-JP')} | 集計単位: ${state.aggUnit} | 対象エリア: ${state.builderWard}`;
-  }
+  if ($('print-report-meta')) $('print-report-meta').textContent = `出力日時: ${new Date().toLocaleString('ja-JP')} | 集計単位: ${state.aggUnit} | 対象エリア: ${state.builderWard}`;
   window.print();
 }
 
 function exportCrosstabCsv() {
   if (!state.crosstabLastMatrix.length) return;
-  const lines = state.crosstabLastMatrix.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','));
-  downloadText('\uFEFF' + lines.join('\n'), 'sakai_crosstab.csv', 'text/csv;charset=utf-8');
+  downloadText('\uFEFF' + state.crosstabLastMatrix.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'), 'sakai_crosstab.csv', 'text/csv;charset=utf-8');
 }
 
 function exportCrosstabExcel() {
   if (!window.XLSX || !state.crosstabLastMatrix.length) return;
   const wb = window.XLSX.utils.book_new();
-  const ws = window.XLSX.utils.aoa_to_sheet(state.crosstabLastMatrix);
-  window.XLSX.utils.book_append_sheet(wb, ws, 'クロス集計');
+  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(state.crosstabLastMatrix), 'クロス集計');
   window.XLSX.writeFile(wb, 'sakai_crosstab.xlsx');
 }
 
 function exportWardStatsCsv() {
-  const dataset = computeBuilderDataset('ward', 'ALL');
   const lines = ['区,総人口,年少(0-14),生産年齢(15-64),老年(65+),一般世帯,医科,歯科,薬局,訪看'];
-  dataset.forEach((r) => lines.push(`"${r.ward}",${r.values.pop_total || 0},${r.values.pop_0_14 || 0},${r.values.age_15_64 || 0},${r.values.age_65_plus || 0},${r.values.households || 0},${r.values.med_total || 0},${r.values.dental_count || 0},${r.values.pharmacy_count || 0},${r.values.visiting_nurse_count || 0}`));
+  computeBuilderDataset('ward', 'ALL').forEach((r) => lines.push(`"${r.ward}",${r.values.pop_total || 0},${r.values.pop_0_14 || 0},${r.values.age_15_64 || 0},${r.values.age_65_plus || 0},${r.values.households || 0},${r.values.med_total || 0},${r.values.dental_count || 0},${r.values.pharmacy_count || 0},${r.values.visiting_nurse_count || 0}`));
   downloadText('\uFEFF' + lines.join('\n'), 'sakai_ward_stats.csv', 'text/csv;charset=utf-8');
 }
 
