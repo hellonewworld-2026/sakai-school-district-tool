@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>堺市 小中学校区マッピング・統計分析ツール</title>
-  <meta name="description" content="堺市公式の通学区域・年齢別人口・国勢調査小地域集計・医療機関(医科/歯科/薬局/訪問看護)・公的施設データを統合した、堺市全域（7区・92小学校・43中学校）のWeb地図・住所判定・自由統計分析ツール。">
+  <meta name="description" content="堺市公式の通学区域・年齢別人口・国勢調査小地域集計・近畿厚生局医療(医科/歯科/薬局/訪問看護)・公的施設データを自動統合した、堺市全域（7区・92小学校・43中学校）のWeb地図・住所判定・自由統計分析ツール。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4ed8'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='white' font-size='18' font-weight='bold' font-family='sans-serif'%3E堺%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -44,7 +44,7 @@
         <div class="brand-mark" aria-hidden="true">堺</div>
         <div>
           <h1 class="brand-title">堺市 小中学校区マッピング・統計分析ツール</h1>
-          <p class="brand-sub">堺市公式通学区域 × R8.10人口 × 国勢調査小地域 × 医療(医科/歯科/薬局/訪看)・公的施設</p>
+          <p class="brand-sub">堺市公式通学区域 × 年齢別人口 × 国勢調査 × 近畿厚生局(医科/歯科/薬局/訪看)・公的施設（毎月自動更新）</p>
         </div>
       </div>
       <div class="header-actions">
@@ -71,7 +71,7 @@
 
     <nav class="tabs-bar" aria-label="機能切替">
       <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="ツール画面">
-        <button type="button" class="tab-btn" role="tab" id="tab-map" data-tab="map" aria-selected="true" focusgroupstart>
+        <button type="button" class="tab-btn active" role="tab" id="tab-map" data-tab="map" aria-selected="true" focusgroupstart>
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
           地図マップ
         </button>
@@ -262,7 +262,7 @@
 
                 <div style="margin-bottom:10px;">
                   <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">
-                    区分列（学区ごとの内訳件数を集計したい列・複数選択可）
+                    区分列（学区ごとの内訳件数・クロス集計に使いたい列・複数選択可）
                   </div>
                   <div id="format-cat-cols" class="check-pills"></div>
                 </div>
@@ -294,6 +294,17 @@
             <div id="batch-results-area" hidden>
               <div id="batch-kpi-cards" class="summary-cards"></div>
 
+              <!-- Seamless bridge to Tab 4 Analytics -->
+              <div id="batch-import-bridge" class="imported-bridge-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                  <div>
+                    <strong style="font-size:13px;color:#15803d;">集計項目が自由統計・グラフ分析に追加されました</strong>
+                    <div id="batch-bridge-desc" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></div>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-primary" id="btn-goto-builder">自由統計・グラフで分析する ↗</button>
+                </div>
+              </div>
+
               <div class="toolbar">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="btn btn-sm btn-active" data-batch-tab="detail">明細一覧</button>
@@ -302,7 +313,6 @@
                 </div>
                 <div class="toolbar-spacer"></div>
                 <button type="button" class="btn btn-sm btn-primary" id="btn-apply-to-map">地図に反映</button>
-                <button type="button" class="btn btn-sm" id="btn-goto-builder">自由統計で分析</button>
                 <button type="button" class="btn btn-sm" id="btn-export-match-detail">明細CSV</button>
                 <button type="button" class="btn btn-sm" id="btn-export-match-agg">集計CSV</button>
               </div>
@@ -322,7 +332,7 @@
               <ol style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);line-height:1.8;">
                 <li><strong>ファイルを読み込む</strong>：左側から Excel（<code>.xlsx</code> / <code>.xls</code>）または CSV を選ぶか、Excelの表をコピーして貼り付けます。</li>
                 <li><strong>フォーマットを指定</strong>：見出し行・住所列に加えて、集計したい<strong>「区分列（複数可）」</strong>と<strong>「数値項目列（複数可）」</strong>を自由にチェックします。</li>
-                <li><strong>集計・自由統計・地図反映</strong>：全行に小学校区・中学校区を付与し、「自由統計・比較分析」タブで複数区分・複数項目・任意の割合（1万人あたり等）を自在に分析できます。</li>
+                <li><strong>集計・自由統計・地図反映</strong>：全行に小学校区・中学校区を付与し、「自由統計・比較分析」タブでクロス集計・複合グラフ・Excel/PPTX/PDF出力まで行えます。</li>
               </ol>
             </div>
           </div>
@@ -333,26 +343,36 @@
     <!-- TAB 4: FREE STATISTICAL ANALYTICS & BUILDER -->
     <section role="tabpanel" aria-labelledby="tab-analytics" data-panel="analytics" hidden="until-found">
       <div class="panel-inner">
+        <div class="print-report-header">
+          <h1 style="margin:0;font-size:18px;">堺市 小中学校区 統計分析レポート</h1>
+          <p id="print-report-meta" style="margin:4px 0 0;font-size:11px;color:#475569;"></p>
+        </div>
+
         <div id="analytics-kpis" class="summary-cards"></div>
+
+        <!-- Imported Data Quick Integration Card -->
+        <div id="imported-data-card" class="imported-bridge-card" hidden>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <strong style="font-size:13.5px;color:#15803d;">取り込みデータの集計項目（ワンクリックで表・グラフに追加）</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" id="btn-add-all-imported">すべて表に追加</button>
+              <button type="button" class="btn btn-sm" id="btn-imported-to-chart">取り込み内訳をグラフ表示</button>
+            </div>
+          </div>
+          <div id="imported-metric-pills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
 
         <!-- Custom Statistical Database Aggregator -->
         <div class="card" style="margin-bottom:16px;">
           <div class="card-title">
-            <span>自由統計データベース集計ビルダー（小学校区・中学校区・行政区）</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-primary" id="btn-builder-to-map">選択指標を地図に反映</button>
-              <button type="button" class="btn btn-sm" id="btn-builder-export">
-                <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                集計結果をCSV出力
-              </button>
+            <span>自由統計データベース集計ビルダー</span>
+            <div class="export-bar">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-builder-to-map">選択指標を地図へ</button>
+              <button type="button" class="btn btn-sm" id="btn-builder-export">CSV</button>
+              <button type="button" class="btn btn-sm btn-export-xlsx" id="btn-builder-export-xlsx">Excel (.xlsx)</button>
+              <button type="button" class="btn btn-sm btn-export-pptx" id="btn-builder-export-pptx">PowerPoint (.pptx)</button>
+              <button type="button" class="btn btn-sm btn-export-pdf" id="btn-builder-export-pdf">PDF印刷</button>
             </div>
-          </div>
-
-          <div id="builder-csv-notice" class="help-banner">
-            <span>
-              <strong>ヒント：</strong>標準搭載の人口・国勢調査（世帯/住居/暮らし）・医療（医科/歯科/薬局/訪問看護）・公的施設データを自由に選んで集計できます。「住所リスト校区判定」タブからExcel/CSVを読み込むと、読込データの複数区分・複数項目も一緒に集計できます。
-            </span>
-            <button type="button" class="btn btn-sm" id="btn-goto-matcher">Excel/CSVを読み込む ↗</button>
           </div>
 
           <div class="builder-controls">
@@ -363,7 +383,6 @@
                 <button type="button" class="seg-btn" data-agg-unit="junior_high">中学校区</button>
                 <button type="button" class="seg-btn" data-agg-unit="ward">行政区(7)</button>
               </div>
-              <div class="field-hint">小学校区(92)・中学校区(43)・7区を自由に切替</div>
             </div>
 
             <div class="builder-field">
@@ -378,21 +397,45 @@
                 <option value="北区">北区</option>
                 <option value="美原区">美原区</option>
               </select>
-              <div class="field-hint">特定の区だけに絞って集計可能</div>
             </div>
 
             <div class="builder-field">
               <label for="builder-map-col-sel">地図に反映する指標</label>
               <select id="builder-map-col-sel" class="select"></select>
-              <div class="field-hint">選択して上の「選択指標を地図に反映」を押します</div>
             </div>
           </div>
 
-          <!-- Free Formula Metric Builder (Any Numerator / Any Denominator / Any Scale) -->
+          <!-- Filter Bar -->
+          <div class="filter-bar">
+            <span class="filter-bar-label">絞り込み条件：</span>
+            <input id="builder-search" class="input" type="search" style="width:170px;min-height:32px;padding:4px 8px;font-size:12px;" placeholder="校区名で検索…" aria-label="校区名で絞り込み">
+            <select id="builder-filter-metric" class="select" style="width:auto;min-width:150px;min-height:32px;padding:4px 8px;font-size:12px;" aria-label="条件対象項目"></select>
+            <select id="builder-filter-op" class="select" style="width:auto;min-height:32px;padding:4px 8px;font-size:12px;" aria-label="比較演算子">
+              <option value="all">すべて表示</option>
+              <option value="above_avg">市平均 以上</option>
+              <option value="below_avg">市平均 未満</option>
+              <option value="gte">指定値 以上 (≧)</option>
+              <option value="lte">指定値 以下 (≦)</option>
+            </select>
+            <input id="builder-filter-val" class="input" type="number" step="any" style="width:95px;min-height:32px;padding:4px 8px;font-size:12px;" placeholder="数値" hidden aria-label="絞り込み数値">
+            <button type="button" class="btn btn-sm" id="btn-builder-filter-reset">条件解除</button>
+            <span id="builder-filter-status" style="font-size:11.5px;color:var(--text-muted);margin-left:auto;"></span>
+          </div>
+
+          <!-- One-Click Major Patterns (Integrated formula display, no fx modal) -->
+          <div class="quick-patterns-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">ワンクリックで主要パターンを追加（計算式付き）</strong>
+              <span style="font-size:11.5px;color:var(--text-muted);">クリックで表に即追加／もう一度クリックで解除</span>
+            </div>
+            <div id="quick-pattern-chips" class="quick-pattern-grid"></div>
+          </div>
+
+          <!-- Free Formula Metric Builder -->
           <div class="custom-metric-builder">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-              <strong style="font-size:13px;">自由指標ビルダー（どの項目でも「〇〇あたり・割合」を計算列に追加）</strong>
-              <span style="font-size:11.5px;color:var(--text-muted);">※ 追加した指標や計算項目の <code>fx</code> をクリックすると計算式を確認できます</span>
+              <strong style="font-size:13px;">自由指標ビルダー（任意の分子 ÷ 分母 × 単位 を作成）</strong>
+              <button type="button" class="btn btn-sm" id="btn-goto-matcher">Excel/CSVを取り込む ↗</button>
             </div>
             <div class="custom-metric-inputs">
               <div>
@@ -422,9 +465,12 @@
             <div id="custom-metric-list" class="custom-metric-list"></div>
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-            <span style="font-size:12px;font-weight:700;color:var(--text-muted);">表に表示する項目（クリックでON/OFF・<code>fx</code> クリックで計算式を表示）</span>
-            <button type="button" class="btn btn-sm" id="btn-clear-metrics">選択を最小限に戻す</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+            <span style="font-size:12px;font-weight:700;color:var(--text-muted);">表に表示する全項目（クリックでON/OFF）</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" id="btn-reset-metrics">総人口のみに戻す</button>
+              <button type="button" class="btn btn-sm" id="btn-clear-metrics">すべて解除 (0項目)</button>
+            </div>
           </div>
           <div id="builder-metric-chips"></div>
 
@@ -438,6 +484,108 @@
           </div>
         </div>
 
+        <!-- Advanced Charts Card (4 Patterns: Bar / Stacked / Combo / Scatter) -->
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">
+            <span>ビジュアルグラフ分析（棒・積み上げ・複合2軸・散布図）</span>
+            <div class="seg-group" role="group" aria-label="グラフ種別">
+              <button type="button" class="seg-btn active" data-chart-type="bar">棒グラフ</button>
+              <button type="button" class="seg-btn" data-chart-type="stacked">積み上げ棒</button>
+              <button type="button" class="seg-btn" data-chart-type="combo">複合(棒＋折線)</button>
+              <button type="button" class="seg-btn" data-chart-type="scatter">散布図(相関)</button>
+            </div>
+          </div>
+
+          <div class="chart-controls-bar">
+            <div id="chart-opt-bar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="chart-bar-metric" class="select" style="width:auto;min-width:190px;min-height:32px;font-size:12px;" aria-label="棒グラフ指標"></select>
+              <select id="chart-bar-order" class="select" style="width:auto;min-height:32px;font-size:12px;" aria-label="並び順">
+                <option value="desc">上位15（降順）</option>
+                <option value="asc">下位15（昇順）</option>
+              </select>
+            </div>
+
+            <div id="chart-opt-stacked" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="chart-stack-group" class="select" style="width:auto;min-width:210px;min-height:32px;font-size:12px;" aria-label="積み上げ項目">
+                <option value="age3">年齢3区分（年少・生産・老年）</option>
+                <option value="housing_tenure">住居所有（持ち家・借家）</option>
+                <option value="housing_type">住宅建て方（一戸建・共同住宅）</option>
+                <option value="medical4">医療・介護（医科・歯科・薬局・訪看）</option>
+                <option value="imported_cats">取り込みデータの区分内訳</option>
+              </select>
+              <select id="chart-stack-mode" class="select" style="width:auto;min-height:32px;font-size:12px;" aria-label="積み上げ単位">
+                <option value="pct">100% 構成比</option>
+                <option value="abs">実数積み上げ</option>
+              </select>
+            </div>
+
+            <div id="chart-opt-combo" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span style="font-size:12px;font-weight:700;">棒(左軸):</span>
+              <select id="chart-combo-bar" class="select" style="width:auto;min-width:165px;min-height:32px;font-size:12px;" aria-label="左軸棒指標"></select>
+              <span style="font-size:12px;font-weight:700;">折れ線(右軸):</span>
+              <select id="chart-combo-line" class="select" style="width:auto;min-width:165px;min-height:32px;font-size:12px;" aria-label="右軸折れ線指標"></select>
+            </div>
+
+            <div id="chart-opt-scatter" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span style="font-size:12px;font-weight:700;">X軸(横):</span>
+              <select id="chart-scatter-x" class="select" style="width:auto;min-width:165px;min-height:32px;font-size:12px;" aria-label="散布図X軸"></select>
+              <span style="font-size:12px;font-weight:700;">Y軸(縦):</span>
+              <select id="chart-scatter-y" class="select" style="width:auto;min-width:165px;min-height:32px;font-size:12px;" aria-label="散布図Y軸"></select>
+            </div>
+
+            <span id="chart-summary-note" style="font-size:11.5px;color:var(--text-muted);"></span>
+          </div>
+
+          <div class="chart-canvas-wrap">
+            <svg id="analytics-chart-svg" class="chart-svg-main" role="img" aria-label="統計グラフ"></svg>
+            <div id="chart-tooltip" class="chart-tooltip"></div>
+          </div>
+        </div>
+
+        <!-- Cross-Tabulation & Benchmark Analysis Card -->
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">
+            <span>クロス集計・構成比分析</span>
+            <div class="export-bar">
+              <button type="button" class="btn btn-sm" id="btn-export-crosstab-csv">クロス集計CSV</button>
+              <button type="button" class="btn btn-sm btn-export-xlsx" id="btn-export-crosstab-xlsx">クロス集計Excel</button>
+            </div>
+          </div>
+
+          <div class="crosstab-controls">
+            <div class="builder-field">
+              <label for="crosstab-row">行軸（縦の分類）</label>
+              <select id="crosstab-row" class="select"></select>
+            </div>
+            <div class="builder-field">
+              <label for="crosstab-col">列軸（横の分類）</label>
+              <select id="crosstab-col" class="select"></select>
+            </div>
+            <div class="builder-field">
+              <label for="crosstab-val">集計値</label>
+              <select id="crosstab-val" class="select">
+                <option value="count">件数・施設数・人口</option>
+              </select>
+            </div>
+            <div class="builder-field">
+              <label for="crosstab-mode">表示形式</label>
+              <select id="crosstab-mode" class="select">
+                <option value="abs">実数（合計）</option>
+                <option value="row_pct">行構成比（横計=100%）</option>
+                <option value="col_pct">列構成比（縦計=100%）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="クロス集計結果">
+            <table id="crosstab-table" class="data-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Ward Breakdown & School Comparison -->
         <div class="analytics-grid">
           <div class="card">
             <div class="card-title">
@@ -449,43 +597,15 @@
 
           <div class="card">
             <div class="card-title">
-              <span id="ranking-card-title">学区ランキング（Top 15）</span>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <select id="rank-metric" class="select" style="width:auto;padding:4px 8px;font-size:12px;min-height:30px;" aria-label="ランキング指標"></select>
-                <select id="rank-order" class="select" style="width:auto;padding:4px 8px;font-size:12px;min-height:30px;" aria-label="並び順">
-                  <option value="desc">上位15</option>
-                  <option value="asc">下位15</option>
-                </select>
-              </div>
+              <span>小学校区 横並び比較（最大6校）</span>
+              <select id="compare-school-select" class="select" style="width:auto;min-width:220px;" aria-label="比較する小学校区を追加"></select>
             </div>
-            <div id="ranking-chart-box"></div>
+            <div id="compare-table-box"></div>
           </div>
-        </div>
-
-        <div class="card" style="margin-top:16px;">
-          <div class="card-title">
-            <span>小学校区 横並び比較（最大6校）</span>
-            <select id="compare-school-select" class="select" style="width:auto;min-width:220px;" aria-label="比較する小学校区を追加"></select>
-          </div>
-          <div id="compare-table-box"></div>
         </div>
       </div>
     </section>
   </main>
-
-  <!-- Native Modal Dialog: Formula Details (fx click) -->
-  <dialog id="dialog-formula" closedby="any" aria-labelledby="dialog-formula-title">
-    <div class="dialog-head">
-      <h1 id="dialog-formula-title">指標の計算式・解説</h1>
-      <button type="button" class="btn btn-sm" id="btn-close-formula" aria-label="閉じる">閉じる</button>
-    </div>
-    <div class="dialog-body" id="dialog-formula-body"></div>
-    <div class="dialog-foot">
-      <form method="dialog">
-        <button type="submit" class="btn btn-primary" autofocus>閉じる</button>
-      </form>
-    </div>
-  </dialog>
 
   <!-- Native Modal Dialog: Offline DB Download / Upload -->
   <dialog id="dialog-offline" closedby="any" aria-labelledby="dialog-offline-title">
@@ -496,7 +616,7 @@
     <div class="dialog-body">
       <h2 style="font-size:14px;margin:0 0 6px;">1. オフライン用データベースを保存する</h2>
       <p style="margin:0 0 10px;color:var(--text-muted);">
-        現在の統合データベース（地図境界・人口・国勢調査・医療/歯科/薬局/訪看・公的施設）を <code>sakai_school_district_db.json</code> としてダウンロードします。単独版HTML（<code>dist/sakai_offline_app.html</code>）にアップロードするとインターネット未接続の環境でも全機能が使えます。
+        現在の統合データベース（地図境界・人口・国勢調査・近畿厚生局医療・公的施設）を <code>sakai_school_district_db.json</code> としてダウンロードします。単独版HTML（<code>dist/sakai_offline_app.html</code>）にアップロードするとインターネット未接続の環境でも全機能が使えます。
       </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
         <button type="button" class="btn btn-primary" id="btn-dl-db-json">sakai_school_district_db.json をダウンロード</button>
@@ -527,21 +647,21 @@
     <div class="dialog-body">
       <h2 style="font-size:14px;margin:0 0 6px;">1. 地図マップ（1件の住所確認・地域把握）</h2>
       <ul style="margin:0 0 12px;padding-left:18px;">
-        <li><strong>住所・学校名クイック検索</strong>：住所1件を入力すると小学校区・中学校区を判定して地図上でズーム表示します。</li>
-        <li><strong>色分けテーマ</strong>：人口・国勢調査（世帯/持ち家/マンション等）・医療（医科/歯科/薬局/訪問看護）・公的施設・自作の自由指標で地図を色分けできます。</li>
+        <li><strong>住所・学校名クイック検索</strong>：住所1件を入力すると小学校区・中学校区を判定して地図上で表示します。</li>
+        <li><strong>色分けテーマ</strong>：人口・国勢調査・近畿厚生局医療・公的施設・読込データ・自作指標で地図を色分けできます。</li>
       </ul>
       <h2 style="font-size:14px;margin:0 0 6px;">2. 一覧データベース（公式マスタ検索・CSV出力）</h2>
       <ul style="margin:0 0 12px;padding-left:18px;">
-        <li>小学校区（92）・中学校区（43）・町丁ルール（510）・指定校変更許可区域（57）の公式一覧を検索・並び替え・CSV出力できます。</li>
+        <li>小学校区（92）・中学校区（43）・町丁ルール（510）・指定校変更許可区域（57）の公式一覧を検索・CSV出力できます。</li>
       </ul>
       <h2 style="font-size:14px;margin:0 0 6px;">3. 住所リスト校区判定（Excel / CSV 一括処理）</h2>
       <ul style="margin:0 0 12px;padding-left:18px;">
-        <li>Excel（<code>.xlsx</code> / <code>.xls</code>）やCSVを読み込み、シート・見出し行・住所列・<strong>複数の区分列</strong>・<strong>複数の数値項目列</strong>を自由に指定して一括判定します。</li>
+        <li>Excel（<code>.xlsx</code> / <code>.xls</code>）やCSVを読み込み、シート・見出し行・住所列・<strong>複数の区分列</strong>・<strong>複数の数値項目列</strong>を指定して一括判定し、自由統計・グラフへそのまま連携できます。</li>
       </ul>
-      <h2 style="font-size:14px;margin:0 0 6px;">4. 自由統計・比較分析（自由指標ビルダー・計算式確認）</h2>
+      <h2 style="font-size:14px;margin:0 0 6px;">4. 自由統計・比較分析（絞り込み・クロス集計・高度グラフ・各種出力）</h2>
       <ul style="margin:0;padding-left:18px;">
-        <li>「小学校区」「中学校区」「行政区」を切り替えて、すべての公的データと読込データを自由に選択して集計できます。</li>
-        <li>「自由指標ビルダー」で任意の <code>分子 ÷ 分母 × 単位</code> を作成でき、<code>fx</code> マークをクリックすると計算式をいつでも確認できます。</li>
+        <li>初期表示は「総人口」のみ。必要な項目や「ワンクリック主要パターン（計算式付き）」を自由に選び、全解除も可能です。</li>
+        <li>「棒グラフ」「積み上げ棒」「複合2軸（棒＋折線）」「散布図（市平均4象限）」「2軸クロス集計」を利用でき、結果を <strong>CSV / Excel (.xlsx) / PowerPoint (.pptx) / PDF</strong> で出力できます。</li>
       </ul>
     </div>
     <div class="dialog-foot">
@@ -554,18 +674,18 @@
   <!-- Native Modal Dialog for Official Sources & Accuracy Notice -->
   <dialog id="dialog-sources" closedby="any" aria-labelledby="dialog-sources-title">
     <div class="dialog-head">
-      <h1 id="dialog-sources-title">データ出典・判定精度・ご利用上の注意</h1>
+      <h1 id="dialog-sources-title">データ出典・自動更新・ご利用上の注意</h1>
       <button type="button" class="btn btn-sm" id="btn-close-sources" aria-label="閉じる">閉じる</button>
     </div>
     <div class="dialog-body">
-      <h2 style="font-size:14px;margin:0 0 6px;">統合している公式・公的データ</h2>
+      <h2 style="font-size:14px;margin:0 0 6px;">統合している公式・公的データ（毎月5日自動更新）</h2>
       <ul style="margin:0 0 12px;padding-left:18px;">
-        <li><strong>通学区域・許可区域</strong>：堺市公式ホームページ（2026年10月更新・92小学校・43中学校・510ルール・57許可区域）</li>
-        <li><strong>年齢別人口統計</strong>：堺市オープンデータ「小学校区別年齢別人口統計表」（令和8年10月末・総人口 805,741人）</li>
-        <li><strong>国勢調査 小地域集計</strong>：堺市オープンデータ「令和2年国勢調査 小地域集計」（世帯数・単身・子育て・持ち家/借家・戸建て/共同住宅・労働・通勤手段・居住期間）</li>
-        <li><strong>医療・歯科・薬局・訪問看護</strong>：<code>sakai-medical-map</code> 統合データ（医科 750・病床 12,215・歯科 444・薬局 415・訪問看護 210）</li>
-        <li><strong>子育て・介護・防災・公園</strong>：堺市オープンデータ（認定こども園・保育所・幼稚園 249・介護事業所 3,651・避難所等 310・AED 426・公園 1,192）</li>
-        <li><strong>地図境界・鉄道・道路GIS判定</strong>：総務省 e-Stat 小地域境界 × 国土交通省 街区レベル位置参照情報（23.0a）× 国土数値情報（A27-16・N02-23）</li>
+        <li><strong>通学区域・許可区域</strong>：堺市公式ホームページ（92小学校・43中学校・510ルール・57許可区域）</li>
+        <li><strong>年齢別人口統計</strong>：堺市オープンデータ「小学校区別年齢別人口統計表」</li>
+        <li><strong>国勢調査 小地域集計</strong>：堺市オープンデータ「令和2年国勢調査 小地域集計」（世帯・住宅・労働・通勤・居住期間）</li>
+        <li><strong>医療・歯科・薬局・訪問看護</strong>：<strong>近畿厚生局</strong>「コード内容別医療機関一覧表（医科・歯科・薬局）」および<strong>厚生労働省</strong>「介護サービス情報公表システム（訪問看護）」の一次データから直接集計</li>
+        <li><strong>子育て・介護・防災・公園</strong>：堺市オープンデータ（BODIK CKAN API 経由で自動取得）</li>
+        <li><strong>地図境界・鉄道・道路GIS判定</strong>：総務省 e-Stat 小地域境界 × 国土交通省 街区レベル位置参照情報 × 国土数値情報</li>
       </ul>
     </div>
     <div class="dialog-foot">
@@ -576,6 +696,7 @@
   </dialog>
 
   <script src="./vendor/xlsx.mini.min.js"></script>
+  <script src="./vendor/pptxgen.bundle.js"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

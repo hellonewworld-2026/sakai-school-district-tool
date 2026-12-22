@@ -282,23 +282,42 @@ def main():
     items_to_match = []
     meta_records = []
 
-    # 3a. sakai-medical-map: sakai_facilities.json (医科: 病院/有床診療所/診療所)
-    sf_list = json.load(open(os.path.join(RAW_DIR, "sakai_medical_map/sakai_facilities.json"), encoding="utf-8"))
-    for x in sf_list:
-        if x.get("status") and x["status"] != "現存":
-            continue
-        items_to_match.append({"address": x.get("address", ""), "lat": x.get("lat"), "lng": x.get("lng")})
-        meta_records.append({
-            "cat": "med_hospital" if x.get("type") == "病院" else "med_clinic",
-            "beds": parse_int(x.get("total_beds")),
-            "preset_elem": x.get("elementary_district", ""),
-            "preset_jhs": x.get("junior_high_district", ""),
-            "lat": x.get("lat"),
-            "lng": x.get("lng"),
-        })
+    # 3a. Primary Kinki Bureau medical list (医科: 病院/診療所/病床)
+    kinki_med_path = os.path.join(RAW_DIR, "kinki_primary/medical_primary.json")
+    if os.path.exists(kinki_med_path):
+        med_data = json.load(open(kinki_med_path, encoding="utf-8"))
+        for x in med_data.get("items", []):
+            items_to_match.append({"address": x.get("address", ""), "lat": x.get("lat"), "lng": x.get("lng")})
+            meta_records.append({
+                "cat": "med_hospital" if x.get("type") == "hospital" else "med_clinic",
+                "beds": parse_int(x.get("beds")),
+                "preset_elem": "",
+                "preset_jhs": "",
+                "lat": x.get("lat"),
+                "lng": x.get("lng"),
+            })
+    else:
+        sf_list = json.load(open(os.path.join(RAW_DIR, "sakai_medical_map/sakai_facilities.json"), encoding="utf-8"))
+        for x in sf_list:
+            if x.get("status") and x["status"] != "現存":
+                continue
+            items_to_match.append({"address": x.get("address", ""), "lat": x.get("lat"), "lng": x.get("lng")})
+            meta_records.append({
+                "cat": "med_hospital" if x.get("type") == "病院" else "med_clinic",
+                "beds": parse_int(x.get("total_beds")),
+                "preset_elem": x.get("elementary_district", ""),
+                "preset_jhs": x.get("junior_high_district", ""),
+                "lat": x.get("lat"),
+                "lng": x.get("lng"),
+            })
 
-    # 3b. sakai-medical-map: community_care.json (歯科・薬局・訪問看護)
-    cc_list = json.load(open(os.path.join(RAW_DIR, "sakai_medical_map/community_care.json"), encoding="utf-8"))
+    # 3b. Primary Kinki Bureau (歯科・薬局) & MHLW (訪問看護)
+    kinki_comm_path = os.path.join(RAW_DIR, "kinki_primary/community_primary.json")
+    if os.path.exists(kinki_comm_path):
+        cc_data = json.load(open(kinki_comm_path, encoding="utf-8"))
+        cc_list = cc_data.get("items", [])
+    else:
+        cc_list = json.load(open(os.path.join(RAW_DIR, "sakai_medical_map/community_care.json"), encoding="utf-8"))
     for x in cc_list:
         items_to_match.append({"address": x.get("address", ""), "lat": x.get("lat"), "lng": x.get("lng")})
         meta_records.append({
@@ -452,7 +471,7 @@ def main():
 
     # Update metadata
     bundle["meta"]["census_source"] = "堺市オープンデータ 令和2年国勢調査 小地域集計（世帯・住宅・労働・通勤・居住期間）"
-    bundle["meta"]["medical_source"] = "sakai-medical-map（医科・歯科・薬局・訪問看護）"
+    bundle["meta"]["medical_source"] = "近畿厚生局 コード内容別医療機関一覧表（医科・歯科・薬局）・厚生労働省 介護サービス情報公表システム（訪問看護）"
     bundle["meta"]["facilities_source"] = "堺市オープンデータ（認定こども園・保育所・幼稚園・介護事業所・避難所・AED・公園）"
 
     # Print city-wide summary audit

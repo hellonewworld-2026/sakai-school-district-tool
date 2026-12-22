@@ -23,6 +23,7 @@ def build_html(embed_bundle: bool = True):
     html = open(os.path.join(WEB_DIR, "index.html"), encoding="utf-8").read()
     css = open(os.path.join(WEB_DIR, "styles.css"), encoding="utf-8").read()
     xlsx_js = open(os.path.join(WEB_DIR, "vendor", "xlsx.mini.min.js"), encoding="utf-8").read()
+    pptx_js = open(os.path.join(WEB_DIR, "vendor", "pptxgen.bundle.js"), encoding="utf-8").read()
     matcher_js = open(os.path.join(WEB_DIR, "matcher.js"), encoding="utf-8").read()
     app_js = open(os.path.join(WEB_DIR, "app.js"), encoding="utf-8").read()
 
@@ -49,11 +50,16 @@ def build_html(embed_bundle: bool = True):
         f"<style>\n{css}\n</style>",
     )
 
-    # Inline SheetJS
+    # Inline SheetJS & PptxGenJS
     safe_xlsx = xlsx_js.replace("</script>", "<\\/script>")
+    safe_pptx = pptx_js.replace("</script>", "<\\/script>")
     html = html.replace(
         '<script src="./vendor/xlsx.mini.min.js"></script>',
         f"<script>\n{safe_xlsx}\n</script>",
+    )
+    html = html.replace(
+        '<script src="./vendor/pptxgen.bundle.js"></script>',
+        f"<script>\n{safe_pptx}\n</script>",
     )
 
     # Inline bundle + scripts
@@ -83,6 +89,7 @@ def build_root_index():
     html = open(os.path.join(WEB_DIR, "index.html"), encoding="utf-8").read()
     html = html.replace('href="./styles.css"', 'href="./web/styles.css"')
     html = html.replace('src="./vendor/xlsx.mini.min.js"', 'src="./web/vendor/xlsx.mini.min.js"')
+    html = html.replace('src="./vendor/pptxgen.bundle.js"', 'src="./web/vendor/pptxgen.bundle.js"')
     html = html.replace('src="./app.js"', 'src="./web/app.js"')
     return html
 
