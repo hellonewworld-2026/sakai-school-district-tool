@@ -1555,3 +1555,68 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.56); overflow: hidden; overscr
   padding-top: 10px;
   border-top: 1px dashed var(--border);
 }
+
+/* ==========================================================================
+   v5 Category Group Controls, Interactive Flow Steps & Clear All
+   ========================================================================== */
+
+.cat-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 8px 0 4px;
+  padding: 4px 6px;
+  background: var(--surface-subtle, #f1f5f9);
+  border-radius: 6px;
+}
+
+.cat-group-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.cat-group-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-xs {
+  padding: 2px 6px;
+  font-size: 10.5px;
+  border-radius: 5px;
+  min-height: 22px;
+}
+
+.wizard-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  margin-top: 10px;
+}
+
+.wizard-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.step-box-active {
+  border-color: var(--primary);
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+}
+
+@media (max-width: 860px) {
+  .wizard-flow {
+    grid-template-columns: 1fr;
+  }
+  .wizard-arrow {
+    transform: rotate(90deg);
+    padding: 2px 0;
+  }
+}

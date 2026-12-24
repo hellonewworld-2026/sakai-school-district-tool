@@ -54,7 +54,9 @@ def read_csv_auto(path):
             pass
     else:
         txt = raw.decode("cp932", errors="replace")
-    return list(csv.reader(io.StringIO(txt)))
+    first_line = txt.splitlines()[0] if txt else ""
+    delim = "\t" if first_line.count("\t") > first_line.count(",") else ","
+    return list(csv.reader(io.StringIO(txt), delimiter=delim))
 
 
 def find_header_row(rows, marker="市区町村コード"):
@@ -205,6 +207,37 @@ def load_census_by_town(bundle):
         census_town[k]["res_under_5y"] += parse_int(r[h.index("1年未満")]) + parse_int(r[h.index("1年以上5年未満")])
         census_town[k]["res_20y_plus"] += parse_int(r[h.index("出生時から")]) + parse_int(r[h.index("20年以上")])
 
+    # 8. T2: Foreign population (optional)
+    if os.path.exists(os.path.join(RAW_DIR, "bodik_census", "t2_pop_foreign.csv")):
+        for k, h, r in iter_leaf_rows("t2_pop_foreign.csv"):
+            if len(r) > 13:
+                census_town[k]["foreign_pop"] += parse_int(r[13])
+
+    # 9. T3: Age 75+ & Total Age for weighted Average Age (optional)
+    if os.path.exists(os.path.join(RAW_DIR, "bodik_census", "t3_age5_avg.csv")):
+        for k, h, r in iter_leaf_rows("t3_age5_avg.csv", "総数"):
+            if len(r) > 40:
+                census_town[k]["census_age_75_plus"] += parse_int(r[37])
+                known_pop = max(0, parse_int(r[11]) - parse_int(r[33]))
+                census_town[k]["census_age_known_pop"] += known_pop
+                census_town[k]["census_total_age_sum"] += parse_float(r[40])
+
+    # 10. T11: Industry Employment (optional)
+    if os.path.exists(os.path.join(RAW_DIR, "bodik_census", "t11_industry.csv")):
+        for k, h, r in iter_leaf_rows("t11_industry.csv", "総数"):
+            if len(r) > 28:
+                census_town[k]["employed_total"] += parse_int(r[11])
+                census_town[k]["emp_manufacturing"] += parse_int(r[17])
+                census_town[k]["emp_retail"] += parse_int(r[21])
+                census_town[k]["emp_education"] += parse_int(r[27])
+                census_town[k]["emp_medical_welfare"] += parse_int(r[28])
+
+    # 11. T19: 5-year Migration Inflow from outside Sakai City (optional)
+    if os.path.exists(os.path.join(RAW_DIR, "bodik_census", "t19_migration_5y.csv")):
+        for k, h, r in iter_leaf_rows("t19_migration_5y.csv", "総数"):
+            if len(r) > 20:
+                census_town[k]["inflow_other_city"] += parse_int(r[18]) + parse_int(r[19]) + parse_int(r[20])
+
     return census_town
 
 
@@ -244,10 +277,13 @@ def main():
     census_keys = [
         "households", "single_hh", "child_hh_u6", "child_hh_u18", "elderly_single_hh",
         "owned_homes", "rented_homes", "detached_homes", "apartment_homes",
-        "labor_force", "commute_rail", "commute_car", "res_under_5y", "res_20y_plus"
+        "labor_force", "commute_rail", "commute_car", "res_under_5y", "res_20y_plus",
+        "foreign_pop", "census_age_75_plus", "census_age_known_pop", "census_total_age_sum",
+        "employed_total", "emp_manufacturing", "emp_retail", "emp_education", "emp_medical_welfare",
+        "inflow_other_city"
     ]
-    elem_census = defaultdict(lambda: defaultdict(int))
-    jhs_census = defaultdict(lambda: defaultdict(int))
+    elem_census = defaultdict(lambda: defaultdict(float))
+    jhs_census = defaultdict(lambda: defaultdict(float))
 
     for t in bundle["towns"]:
         ct = census_town.get(t["k"])
@@ -373,6 +409,15 @@ def main():
     add_bodik_csv("hinan_building.csv", "shelter", lambda d: d.get("住所", ""), "緯度", "経度")
     add_bodik_csv("aed.csv", "aed", lambda d: d.get("住所", ""), "緯度", "経度")
     add_bodik_csv("park.csv", "park", lambda d: d.get("所在地", ""), area_col="開設面積（ha）", school_col="校区名")
+    add_bodik_csv("food_r8.csv", "food_business", lambda d: d.get("営業所所在地", ""))
+    add_bodik_csv("boukasuisou.csv", "boukasuisou", lambda d: d.get("住所", ""), "緯度", "経度")
+    add_bodik_csv("bunkazai.csv", "bunkazai", lambda d: d.get("住所", "") or d.get("所在地", ""), "緯度", "経度")
+    add_bodik_csv("sports.csv", "sports", lambda d: d.get("住所", ""), "緯度", "経度")
+    add_bodik_csv("hall.csv", "public_hall", lambda d: d.get("住所", ""), "緯度", "経度")
+    add_bodik_csv("toilet.csv", "public_toilet", lambda d: d.get("住所", ""), "緯度", "経度")
+    add_bodik_csv("wifi.csv", "wifi", lambda d: d.get("所在地_連結表記", ""), "緯度", "経度")
+    add_bodik_csv("churinzyo.csv", "churinzyo", lambda d: d.get("所在地", ""), "緯度", "経度")
+    add_bodik_csv("tourism.csv", "tourism", lambda d: d.get("住所", "") or d.get("所在地", ""), "緯度", "経度")
 
     print(f"2. Matching {len(items_to_match):,} medical & facility records via v2 SakaiAddressMatcher...")
     matched = batch_match_addresses_node(items_to_match)
@@ -382,9 +427,26 @@ def main():
     elem_to_jhs = {f["properties"]["name"]: (f["properties"]["jhs_list"][0] if f["properties"]["jhs_list"] else "") for f in bundle["elementary"]}
 
     unmatched_counts = defaultdict(int)
+    simple_cat_map = {
+        "dental": "dental_count",
+        "pharmacy": "pharmacy_count",
+        "visiting_nurse": "visiting_nurse_count",
+        "childcare": "childcare_count",
+        "kaigo": "kaigo_count",
+        "shelter": "shelter_count",
+        "aed": "aed_count",
+        "food_business": "food_business_count",
+        "boukasuisou": "boukasuisou_count",
+        "bunkazai": "bunkazai_count",
+        "sports": "sports_count",
+        "public_hall": "public_hall_count",
+        "public_toilet": "public_toilet_count",
+        "wifi": "wifi_count",
+        "churinzyo": "churinzyo_count",
+        "tourism": "tourism_count",
+    }
     for meta, m in zip(meta_records, matched):
         cat = meta["cat"]
-        # Prefer v2 matcher result; fallback to preset_elem (from sakai-medical-map or park.csv) or polygon containment
         esc = m["elem"] or meta.get("preset_elem", "")
         jsc = m["jhs"] or meta.get("preset_jhs", "") or elem_to_jhs.get(esc, "")
         if not esc and meta.get("lat") and meta.get("lng"):
@@ -410,27 +472,11 @@ def main():
                 jhs_fac[jsc]["med_clinics"] += 1
                 jhs_fac[jsc]["med_total"] += 1
                 jhs_fac[jsc]["med_beds"] += meta.get("beds", 0)
-        elif cat == "dental":
-            elem_fac[esc]["dental_count"] += 1
-            if jsc: jhs_fac[jsc]["dental_count"] += 1
-        elif cat == "pharmacy":
-            elem_fac[esc]["pharmacy_count"] += 1
-            if jsc: jhs_fac[jsc]["pharmacy_count"] += 1
-        elif cat == "visiting_nurse":
-            elem_fac[esc]["visiting_nurse_count"] += 1
-            if jsc: jhs_fac[jsc]["visiting_nurse_count"] += 1
-        elif cat == "childcare":
-            elem_fac[esc]["childcare_count"] += 1
-            if jsc: jhs_fac[jsc]["childcare_count"] += 1
-        elif cat == "kaigo":
-            elem_fac[esc]["kaigo_count"] += 1
-            if jsc: jhs_fac[jsc]["kaigo_count"] += 1
-        elif cat == "shelter":
-            elem_fac[esc]["shelter_count"] += 1
-            if jsc: jhs_fac[jsc]["shelter_count"] += 1
-        elif cat == "aed":
-            elem_fac[esc]["aed_count"] += 1
-            if jsc: jhs_fac[jsc]["aed_count"] += 1
+        elif cat in simple_cat_map:
+            field = simple_cat_map[cat]
+            elem_fac[esc][field] += 1
+            if jsc:
+                jhs_fac[jsc][field] += 1
         elif cat == "park":
             elem_fac[esc]["park_count"] += 1
             elem_fac[esc]["park_area_ha"] += meta.get("area", 0.0)
@@ -444,7 +490,10 @@ def main():
     fac_int_keys = [
         "med_hospitals", "med_clinics", "med_total", "med_beds",
         "dental_count", "pharmacy_count", "visiting_nurse_count",
-        "childcare_count", "kaigo_count", "shelter_count", "aed_count", "park_count"
+        "childcare_count", "kaigo_count", "shelter_count", "aed_count", "park_count",
+        "food_business_count", "boukasuisou_count", "bunkazai_count",
+        "sports_count", "public_hall_count", "public_toilet_count",
+        "wifi_count", "churinzyo_count", "tourism_count"
     ]
 
     for feat in bundle["elementary"]:
@@ -454,6 +503,7 @@ def main():
         ef = elem_fac[sc]
         for ck in census_keys:
             p[ck] = int(round(ec[ck]))
+        p["avg_age"] = round(ec["census_total_age_sum"] / ec["census_age_known_pop"], 1) if ec["census_age_known_pop"] > 0 else 0.0
         for fk in fac_int_keys:
             p[fk] = int(ef[fk])
         p["park_area_ha"] = round(ef["park_area_ha"], 2)
@@ -465,6 +515,7 @@ def main():
         jf = jhs_fac[jsc]
         for ck in census_keys:
             p[ck] = int(round(jc[ck]))
+        p["avg_age"] = round(jc["census_total_age_sum"] / jc["census_age_known_pop"], 1) if jc["census_age_known_pop"] > 0 else 0.0
         for fk in fac_int_keys:
             p[fk] = int(jf[fk])
         p["park_area_ha"] = round(jf["park_area_ha"], 2)

@@ -10,9 +10,8 @@ const IDB_KEY = 'sakai_app_bundle_v4';
 const WARDS = ['堺区', '中区', '東区', '西区', '南区', '北区', '美原区'];
 
 const DEFAULT_DB_METRICS = [
-  'pop_total', 'pop_0_14', 'age_65_plus', 'aging_rate',
-  'households', 'med_total', 'dental_count', 'pharmacy_count',
-  'visiting_nurse_count', 'childcare_count', 'kaigo_count'
+  'pop_total', 'pop_0_14', 'age_15_64', 'age_65_plus',
+  'aging_rate', 'child_rate', 'avg_age', 'households'
 ];
 
 const PALETTES = {
@@ -22,6 +21,7 @@ const PALETTES = {
 };
 
 const BUILDER_METRICS = [
+  // 1. 人口・年齢（堺市公式）
   { key: 'pop_total', label: '総人口', unit: '人', group: '人口・年齢', format: 'int' },
   {
     key: 'pop_0_14',
@@ -37,13 +37,16 @@ const BUILDER_METRICS = [
   { key: 'age_12_14', label: '中学生年代 (12-14歳)', unit: '人', group: '人口・年齢', format: 'int' },
   { key: 'age_15_64', label: '生産年齢人口 (15-64歳)', unit: '人', group: '人口・年齢', format: 'int' },
   { key: 'age_65_plus', label: '老年人口 (65歳以上)', unit: '人', group: '人口・年齢', format: 'int' },
+  { key: 'census_age_75_plus', label: '後期高齢者 (75歳以上・国勢)', unit: '人', group: '人口・年齢', format: 'int' },
+  { key: 'avg_age', label: '平均年齢 (国勢)', unit: '歳', group: '人口・年齢', format: 'dec1' },
+  { key: 'foreign_pop', label: '外国人人口 (国勢)', unit: '人', group: '人口・年齢', format: 'int' },
   { key: 'area_km2', label: '面積', unit: 'km²', group: '人口・年齢', format: 'dec2' },
   { key: 'density', label: '人口密度', unit: '人/km²', group: '人口・年齢', format: 'dec1', numKey: 'pop_total', denKey: 'area_km2', scale: 1, formula: '総人口 ÷ 面積(km²)' },
   { key: 'aging_rate', label: '高齢化率', unit: '%', group: '人口・年齢', format: 'dec1', numKey: 'age_65_plus', denKey: 'pop_total', scale: 100, formula: '65歳以上 ÷ 総人口 × 100' },
   { key: 'child_rate', label: '年少人口割合', unit: '%', group: '人口・年齢', format: 'dec1', numKey: 'pop_0_14', denKey: 'pop_total', scale: 100, formula: '0-14歳 ÷ 総人口 × 100' },
   { key: 'future_ratio', label: '将来児童比', unit: '倍', group: '人口・年齢', format: 'dec2', numKey: 'age_0_5', denKey: 'age_6_11', scale: 1, formula: '0-5歳 ÷ 6-11歳' },
 
-  // 国勢調査
+  // 2. 国勢調査（世帯・住居・暮らし）
   { key: 'households', label: '一般世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'single_hh', label: '単独世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'single_hh_rate', label: '単独世帯割合', unit: '%', group: '国勢調査（世帯・住居・暮らし）', format: 'dec1', numKey: 'single_hh', denKey: 'households', scale: 100, formula: '単独世帯 ÷ 一般世帯 × 100' },
@@ -56,15 +59,44 @@ const BUILDER_METRICS = [
   { key: 'detached_homes', label: '一戸建世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'apartment_homes', label: '共同住宅世帯数', unit: '世帯', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'apartment_rate', label: '共同住宅率', unit: '%', group: '国勢調査（世帯・住居・暮らし）', format: 'dec1', numKey: 'apartment_homes', denKey: 'households', scale: 100, formula: '共同住宅 ÷ 一般世帯 × 100' },
-  { key: 'labor_force', label: '労働力人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
-  { key: 'commute_rail', label: '鉄道通勤通学者', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
-  { key: 'rail_commute_rate', label: '鉄道通勤通学率', unit: '%', group: '国勢調査（世帯・住居・暮らし）', format: 'dec1', numKey: 'commute_rail', denKey: 'labor_force', scale: 100, formula: '鉄道通勤 ÷ 労働力人口 × 100' },
-  { key: 'commute_car', label: '自動車通勤通学者', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'res_under_5y', label: '居住5年未満人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
   { key: 'res_under5_rate', label: '転入・居住5年未満率', unit: '%', group: '国勢調査（世帯・住居・暮らし）', format: 'dec1', numKey: 'res_under_5y', denKey: 'pop_total', scale: 100, formula: '居住5年未満 ÷ 総人口 × 100' },
   { key: 'res_20y_plus', label: '居住20年以上人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
+  { key: 'inflow_other_city', label: '5年以内 市外からの転入人口', unit: '人', group: '国勢調査（世帯・住居・暮らし）', format: 'int' },
 
-  // 医療・介護
+  // 3. 国勢調査（産業・就業・通勤）
+  { key: 'labor_force', label: '労働力人口', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+  { key: 'employed_total', label: '就業者総数', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+  { key: 'emp_manufacturing', label: '製造業就業者数', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+  { key: 'emp_retail', label: '卸売・小売業就業者数', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+  { key: 'emp_medical_welfare', label: '医療・福祉就業者数', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+  { key: 'emp_education', label: '教育・学習支援就業者数', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+  { key: 'commute_rail', label: '鉄道通勤通学者', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+  { key: 'rail_commute_rate', label: '鉄道通勤通学率', unit: '%', group: '国勢調査（産業・就業・通勤）', format: 'dec1', numKey: 'commute_rail', denKey: 'labor_force', scale: 100, formula: '鉄道通勤 ÷ 労働力人口 × 100' },
+  { key: 'commute_car', label: '自動車通勤通学者', unit: '人', group: '国勢調査（産業・就業・通勤）', format: 'int' },
+
+  // 4. 子育て・教育・文化・スポーツ
+  { key: 'childcare_count', label: '保育・こども園・幼稚園', unit: '施設', group: '子育て・教育・文化・スポーツ', format: 'int' },
+  { key: 'childcare_per_1k_u5', label: '保育施設/乳幼児千人', unit: '施設/千人', group: '子育て・教育・文化・スポーツ', format: 'dec2', numKey: 'childcare_count', denKey: 'age_0_5', scale: 1000, formula: '保育等 ÷ 0-5歳人口 × 1,000' },
+  { key: 'sports_count', label: '公共スポーツ施設数', unit: '施設', group: '子育て・教育・文化・スポーツ', format: 'int' },
+  { key: 'public_hall_count', label: '公民館数', unit: '館', group: '子育て・教育・文化・スポーツ', format: 'int' },
+  { key: 'bunkazai_count', label: '文化財件数', unit: '件', group: '子育て・教育・文化・スポーツ', format: 'int' },
+
+  // 5. 商業・生活インフラ・公園
+  { key: 'food_business_count', label: '飲食店・食品営業施設数', unit: '施設', group: '商業・生活インフラ・公園', format: 'int' },
+  { key: 'park_count', label: '公園数', unit: '箇所', group: '商業・生活インフラ・公園', format: 'int' },
+  { key: 'park_area_ha', label: '公園面積', unit: 'ha', group: '商業・生活インフラ・公園', format: 'dec2' },
+  { key: 'churinzyo_count', label: '市営駐輪場数', unit: '箇所', group: '商業・生活インフラ・公園', format: 'int' },
+  { key: 'wifi_count', label: '公衆Wi-Fiスポット数', unit: '箇所', group: '商業・生活インフラ・公園', format: 'int' },
+  { key: 'public_toilet_count', label: '公衆トイレ数', unit: '箇所', group: '商業・生活インフラ・公園', format: 'int' },
+  { key: 'tourism_count', label: '観光施設数', unit: '箇所', group: '商業・生活インフラ・公園', format: 'int' },
+
+  // 6. 防災・安全
+  { key: 'shelter_count', label: '指定避難所数', unit: '箇所', group: '防災・安全', format: 'int' },
+  { key: 'aed_count', label: 'AED設置施設数', unit: '箇所', group: '防災・安全', format: 'int' },
+  { key: 'boukasuisou_count', label: '防火水槽数', unit: '基', group: '防災・安全', format: 'int' },
+
+  // 7. 医療・介護（近畿厚生局・厚労省）
   { key: 'med_total', label: '医科医療機関数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
   { key: 'med_hospitals', label: '病院数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
   { key: 'med_clinics', label: '医科診療所数', unit: '施設', group: '医療・介護（近畿厚生局・厚労省）', format: 'int' },
@@ -77,15 +109,7 @@ const BUILDER_METRICS = [
   { key: 'dental_per_10k', label: '歯科/1万人', unit: '施設/万人', group: '医療・介護（近畿厚生局・厚労省）', format: 'dec2', numKey: 'dental_count', denKey: 'pop_total', scale: 10000, formula: '歯科数 ÷ 総人口 × 10,000' },
   { key: 'pharmacy_per_10k', label: '薬局/1万人', unit: '施設/万人', group: '医療・介護（近畿厚生局・厚労省）', format: 'dec2', numKey: 'pharmacy_count', denKey: 'pop_total', scale: 10000, formula: '薬局数 ÷ 総人口 × 10,000' },
 
-  // 子育て・防災・公園
-  { key: 'childcare_count', label: '保育・こども園・幼稚園', unit: '施設', group: '子育て・防災・公園', format: 'int' },
-  { key: 'childcare_per_1k_u5', label: '保育施設/乳幼児千人', unit: '施設/千人', group: '子育て・防災・公園', format: 'dec2', numKey: 'childcare_count', denKey: 'age_0_5', scale: 1000, formula: '保育等 ÷ 0-5歳人口 × 1,000' },
-  { key: 'shelter_count', label: '指定避難所数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
-  { key: 'aed_count', label: 'AED設置施設数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
-  { key: 'park_count', label: '公園数', unit: '箇所', group: '子育て・防災・公園', format: 'int' },
-  { key: 'park_area_ha', label: '公園面積', unit: 'ha', group: '子育て・防災・公園', format: 'dec2' },
-
-  // 取り込みデータ
+  // 8. 取り込みデータ
   { key: 'csv_count', label: '取り込みデータ件数', unit: '件', group: '取り込みデータ（CSV/Excel）', format: 'int', requiresBatch: true },
   { key: 'match_rate', label: '取り込み構成比', unit: '%', group: '取り込みデータ（CSV/Excel）', format: 'dec1', requiresBatch: true, formula: '当該校区件数 ÷ 読込総件数 × 100' }
 ];
@@ -97,49 +121,10 @@ const QUICK_PATTERNS = [
   { key: 'density', label: '人口密度', formula: '総人口 ÷ 面積(km²)' },
   { key: 'owned_rate', label: '持ち家率', formula: '持ち家 ÷ 一般世帯 × 100' },
   { key: 'single_hh_rate', label: '単独世帯割合', formula: '単独世帯 ÷ 一般世帯 × 100' },
+  { key: 'rail_commute_rate', label: '鉄道通勤通学率', formula: '鉄道通勤 ÷ 労働力 × 100' },
+  { key: 'childcare_per_1k_u5', label: '保育 / 乳幼児千人', formula: '保育等 ÷ 0-5歳 × 1,000' },
   { key: 'med_per_10k', label: '医科 / 1万人', formula: '医科数 ÷ 総人口 × 10,000' },
-  { key: 'dental_per_10k', label: '歯科 / 1万人', formula: '歯科数 ÷ 総人口 × 10,000' },
-  { key: 'pharmacy_per_10k', label: '薬局 / 1万人', formula: '薬局数 ÷ 総人口 × 10,000' },
-  { key: 'childcare_per_1k_u5', label: '保育 / 乳幼児千人', formula: '保育等 ÷ 0-5歳 × 1,000' }
-];
-
-const SAMPLE_DATA_ROWS = [
-  ['施設名', '区分', '種別', '住所', '定員・数値'],
-  ['堺市立総合医療センター', '医療', '病院', '堺市西区家原寺町1丁1番1号', '487'],
-  ['ベルランド総合病院', '医療', '病院', '堺市中区東山500番地3', '477'],
-  ['大阪労災病院', '医療', '病院', '堺市北区長曽根町1179番地3', '678'],
-  ['近畿中央呼吸器センター', '医療', '病院', '堺市北区長曽根町1180番地', '355'],
-  ['馬場記念病院', '医療', '病院', '堺市西区浜寺船尾町東4丁244番地', '275'],
-  ['清恵会病院', '医療', '病院', '堺市堺区南安井町1丁1番1号', '310'],
-  ['耳原総合病院', '医療', '病院', '堺市堺区協和町4丁465番地', '386'],
-  ['浅香山病院', '医療', '病院', '堺市堺区今池町3丁3番16号', '634'],
-  ['堺咲花病院', '医療', '病院', '堺市中区深井清水町3800', '180'],
-  ['林医院', '医療', '診療所', '堺市中区八田寺町２４４－５', '19'],
-  ['堺市役所', '行政', '庁舎', '堺市堺区南瓦町3番1号', '1'],
-  ['堺区役所', '行政', '区役所', '堺市堺区南瓦町3番1号', '1'],
-  ['中区役所', '行政', '区役所', '堺市中区深井沢町2470番地7', '1'],
-  ['東区役所', '行政', '区役所', '堺市東区日置荘原寺町195番地1', '1'],
-  ['西区役所', '行政', '区役所', '堺市西区鳳東町6丁600番地', '1'],
-  ['南区役所', '行政', '区役所', '堺市南区桃山台1丁1番1号', '1'],
-  ['北区役所', '行政', '区役所', '堺市北区新金岡町5丁1番4号', '1'],
-  ['美原区役所', '行政', '区役所', '堺市美原区黒山167番地1', '1'],
-  ['大浜公園', '公園', '総合公園', '堺市堺区大浜北町4丁3番50号', '1'],
-  ['浜寺公園', '公園', '府営公園', '堺市西区浜寺公園町', '1'],
-  ['大仙公園', '公園', '総合公園', '堺市堺区百舌鳥夕雲町2丁204', '1'],
-  ['荒山公園', '公園', '総合公園', '堺市南区宮山台2丁3番1号', '1'],
-  ['白鷺公園', '公園', '近隣公園', '堺市東区白鷺町1丁', '1'],
-  ['金岡公園', '公園', '総合公園', '堺市北区長曽根町1179-18', '1'],
-  ['黒姫山古墳', '文化', '史跡', '堺市美原区黒山', '1'],
-  ['堺市立東文化会館', '文化', 'ホール', '堺市東区北野田1084-136', '427'],
-  ['堺市立西文化会館', '文化', 'ホール', '堺市西区鳳東町6丁600', '512'],
-  ['堺市立美原文化会館', '文化', 'ホール', '堺市美原区黒山167-1', '503'],
-  ['ビッグバン', '子育て', '児童館', '堺市南区茶山台1丁9番1号', '1'],
-  ['ハーベストの丘', '公園', '農業公園', '堺市南区鉢ヶ峯寺2405-1', '1'],
-  ['イオンモール堺北花田', '商業', 'モール', '堺市北区東浅香山町4丁1-12', '1'],
-  ['イオンモール堺鉄砲町', '商業', 'モール', '堺市堺区鉄砲町1', '1'],
-  ['アリオ鳳', '商業', 'モール', '堺市西区鳳南町3丁199-12', '1'],
-  ['ららぽーと堺', '商業', 'モール', '堺市美原区黒山22-1', '1'],
-  ['泉北高速鉄道泉ヶ丘駅', '交通', '駅', '堺市南区竹城台1丁1-1', '1']
+  { key: 'dental_per_10k', label: '歯科 / 1万人', formula: '歯科数 ÷ 総人口 × 10,000' }
 ];
 
 const state = {
@@ -429,13 +414,19 @@ function bindEvents() {
     state.dbSelectedMetrics = [...DEFAULT_DB_METRICS];
     renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
   };
+  const selectAllDbFields = () => {
+    state.dbSelectedMetrics = getAllMetricDefs().filter((d) => !d.requiresBatch || state.batchResults.length > 0).map((d) => d.key);
+    renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
+  };
   const clearDbFields = () => {
     state.dbSelectedMetrics = [];
     renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
   };
   $('btn-db-reset-metrics')?.addEventListener('click', resetDbFields);
+  $('btn-db-all-metrics')?.addEventListener('click', selectAllDbFields);
   $('btn-db-clear-metrics')?.addEventListener('click', clearDbFields);
   $('btn-map-fields-reset')?.addEventListener('click', resetDbFields);
+  $('btn-map-fields-all')?.addEventListener('click', selectAllDbFields);
   $('btn-map-fields-clear')?.addEventListener('click', clearDbFields);
 
   // Tab 2
@@ -449,7 +440,18 @@ function bindEvents() {
   $('btn-db-export')?.addEventListener('click', exportDatabaseCsv);
 
   // Tab 3
-  $('btn-load-sample-csv')?.addEventListener('click', () => setRawMatrix(SAMPLE_DATA_ROWS.map((r) => [...r]), null));
+  const clearBatchData = () => {
+    state.rawWorkbook = null; state.rawMatrix = []; state.headers = []; state.dataRows = [];
+    state.catColIdxs = []; state.numColConfigs = []; state.batchResults = [];
+    if ($('csv-file-input')) $('csv-file-input').value = '';
+    if ($('csv-paste-area')) $('csv-paste-area').value = '';
+    if ($('format-wizard')) $('format-wizard').hidden = true;
+    if ($('batch-results-area')) $('batch-results-area').hidden = true;
+    if ($('batch-empty-guide')) $('batch-empty-guide').hidden = false;
+    if ($('tab-match-count')) $('tab-match-count').hidden = true;
+    populateSelectOptions(); renderDbFieldChips(); renderAnalyticsAll(); renderMap();
+  };
+  $('btn-clear-batch')?.addEventListener('click', clearBatchData);
   const dropZone = $('csv-dropzone'), fileInput = $('csv-file-input');
   if (dropZone && fileInput) {
     dropZone.addEventListener('click', () => fileInput.click());
@@ -485,14 +487,26 @@ function bindEvents() {
   $('btn-export-match-detail')?.addEventListener('click', exportBatchDetailCsv);
   $('btn-export-match-agg')?.addEventListener('click', exportBatchAggCsv);
 
-  // Interactive 3-Step Guide in Tab 4
-  $('btn-step1-import')?.addEventListener('click', () => switchTab('matcher'));
-  $('btn-step1-sample')?.addEventListener('click', () => {
-    setRawMatrix(SAMPLE_DATA_ROWS.map((r) => [...r]), null);
-    runBatchMatch();
-    addAllImportedMetricsToSelection();
-    renderAnalyticsAll();
+  // Interactive 3-Step Guide & Full Clear in Tab 4
+  $('btn-reset-all-analytics')?.addEventListener('click', () => {
+    state.aggUnit = 'elementary';
+    state.builderWard = 'ALL';
+    state.selectedMetrics = ['pop_total'];
+    state.customMetrics = [];
+    state.filterSearch = '';
+    state.filterMetric = 'pop_total';
+    state.filterOp = 'all';
+    state.filterVal = '';
+    state.compareIds = [];
+    document.querySelectorAll('[data-agg-unit]').forEach((b) => b.classList.toggle('active', b.dataset.aggUnit === 'elementary'));
+    if ($('builder-ward-filter')) $('builder-ward-filter').value = 'ALL';
+    if ($('builder-search')) $('builder-search').value = '';
+    if ($('builder-filter-op')) $('builder-filter-op').value = 'all';
+    if ($('builder-filter-val')) { $('builder-filter-val').value = ''; $('builder-filter-val').hidden = true; }
+    clearBatchData();
+    renderCustomMetricList();
   });
+  $('btn-step1-import')?.addEventListener('click', () => switchTab('matcher'));
   $('btn-step2-focus-patterns')?.addEventListener('click', () => $('quick-pattern-chips')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   $('btn-step2-add-imported')?.addEventListener('click', () => { addAllImportedMetricsToSelection(); renderAnalyticsAll(); });
   $('btn-step3-chart')?.addEventListener('click', () => $('analytics-chart-svg')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -902,39 +916,51 @@ function renderDbFieldChips() {
     $('db-selected-count').textContent = `選択中: ${state.dbSelectedMetrics.length} 項目`;
   }
 
+  const grouped = new Map();
+  defs.forEach((d) => {
+    const g = d.group || 'その他';
+    if (!grouped.has(g)) grouped.set(g, []);
+    grouped.get(g).push(d);
+  });
+
   const renderInto = (container, compact = false) => {
     if (!container) return;
-    if (compact) {
-      container.innerHTML = defs.map((d) => {
+    let html = '';
+    grouped.forEach((items, gName) => {
+      html += `
+        <div class="cat-group-head">
+          <span class="cat-group-title">${esc(gName)}</span>
+          <span class="cat-group-actions">
+            <button type="button" class="btn btn-xs" data-db-cat-all="${esc(gName)}">全選択</button>
+            <button type="button" class="btn btn-xs" data-db-cat-clr="${esc(gName)}">解除</button>
+          </span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:${compact ? '4px' : '6px'};margin-bottom:6px;">
+      `;
+      items.forEach((d) => {
         const active = state.dbSelectedMetrics.includes(d.key);
-        return `<button type="button" class="metric-chip ${active ? 'active' : ''}" data-db-mkey="${esc(d.key)}" style="font-size:11px;padding:3px 7px;">${esc(d.label)}</button>`;
-      }).join('');
-    } else {
-      const grouped = new Map();
-      defs.forEach((d) => {
-        const g = d.group || 'その他';
-        if (!grouped.has(g)) grouped.set(g, []);
-        grouped.get(g).push(d);
+        const st = compact ? 'style="font-size:11px;padding:3px 7px;"' : '';
+        html += `<button type="button" class="metric-chip ${active ? 'active' : ''}" data-db-mkey="${esc(d.key)}" ${st}>${esc(d.label)}</button>`;
       });
-      let html = '';
-      grouped.forEach((items, gName) => {
-        html += `<div class="metric-group-label">${esc(gName)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">`;
-        items.forEach((d) => {
-          const active = state.dbSelectedMetrics.includes(d.key);
-          html += `<button type="button" class="metric-chip ${active ? 'active' : ''}" data-db-mkey="${esc(d.key)}">${esc(d.label)}</button>`;
-        });
-        html += '</div>';
-      });
-      container.innerHTML = html;
-    }
+      html += '</div>';
+    });
+    container.innerHTML = html;
 
     container.querySelectorAll('[data-db-mkey]').forEach((btn) => btn.addEventListener('click', () => {
       const k = btn.dataset.dbMkey;
       if (state.dbSelectedMetrics.includes(k)) state.dbSelectedMetrics = state.dbSelectedMetrics.filter((x) => x !== k);
       else state.dbSelectedMetrics.push(k);
-      renderDbFieldChips();
-      renderDatabaseTable();
-      renderInspector(state.lastSelectedProps);
+      renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
+    }));
+    container.querySelectorAll('[data-db-cat-all]').forEach((btn) => btn.addEventListener('click', () => {
+      const keys = (grouped.get(btn.dataset.dbCatAll) || []).map((d) => d.key);
+      keys.forEach((k) => { if (!state.dbSelectedMetrics.includes(k)) state.dbSelectedMetrics.push(k); });
+      renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
+    }));
+    container.querySelectorAll('[data-db-cat-clr]').forEach((btn) => btn.addEventListener('click', () => {
+      const keys = new Set((grouped.get(btn.dataset.dbCatClr) || []).map((d) => d.key));
+      state.dbSelectedMetrics = state.dbSelectedMetrics.filter((k) => !keys.has(k));
+      renderDbFieldChips(); renderDatabaseTable(); renderInspector(state.lastSelectedProps);
     }));
   };
 
@@ -1337,13 +1363,13 @@ function populateSelectOptions() {
   fillGrouped($('map-metric'), state.mapMetric);
   fillGrouped($('builder-map-col-sel'), state.mapMetric);
   fillGrouped($('builder-filter-metric'), state.filterMetric);
-  fillGrouped($('cm-num'), 'dental_count');
+  fillGrouped($('cm-num'), 'age_65_plus');
   fillGrouped($('cm-den'), 'pop_total');
   fillGrouped($('chart-bar-metric'), 'pop_total');
   fillGrouped($('chart-combo-bar'), 'pop_total');
   fillGrouped($('chart-combo-line'), 'aging_rate');
   fillGrouped($('chart-scatter-x'), 'pop_total');
-  fillGrouped($('chart-scatter-y'), 'med_total');
+  fillGrouped($('chart-scatter-y'), 'aging_rate');
 
   const cmpSel = $('compare-school-select');
   if (cmpSel && state.bundle) {
@@ -1373,11 +1399,11 @@ function populateSelectOptions() {
     if (prevR && Array.from(rowSel.options).some((o) => o.value === prevR)) rowSel.value = prevR;
 
     colSel.innerHTML = [
-      { value: 'medical4', label: '医療・介護（医科/歯科/薬局/訪看）' },
       { value: 'age3', label: '年齢3区分（年少/生産/老年）' },
       { value: 'housing_tenure', label: '住居所有（持ち家/借家）' },
       { value: 'housing_type', label: '住宅建て方（一戸建/共同住宅）' },
       { value: 'facilities4', label: '地域施設（保育/介護/避難所/公園）' },
+      { value: 'medical4', label: '医療・介護（医科/歯科/薬局/訪看）' },
       { value: 'ward', label: '行政区（7区）' },
       ...catCols
     ].map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
@@ -1626,7 +1652,16 @@ function renderBuilderChips() {
 
   let html = '';
   grouped.forEach((items, groupName) => {
-    html += `<div class="metric-group-label">${esc(groupName)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">`;
+    html += `
+      <div class="cat-group-head">
+        <span class="cat-group-title">${esc(groupName)}</span>
+        <span class="cat-group-actions">
+          <button type="button" class="btn btn-xs" data-bcat-all="${esc(groupName)}">全選択</button>
+          <button type="button" class="btn btn-xs" data-bcat-clr="${esc(groupName)}">解除</button>
+        </span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+    `;
     items.forEach((d) => {
       const active = state.selectedMetrics.includes(d.key);
       html += `<button type="button" class="metric-chip ${active ? 'active' : ''}" data-metric-key="${esc(d.key)}" title="${esc(d.formula || d.label)}">${esc(d.label)}</button>`;
@@ -1639,6 +1674,16 @@ function renderBuilderChips() {
     const k = btn.dataset.metricKey;
     if (state.selectedMetrics.includes(k)) state.selectedMetrics = state.selectedMetrics.filter((x) => x !== k);
     else state.selectedMetrics.push(k);
+    renderQuickPatterns(); renderImportedDataCard(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
+  }));
+  wrap.querySelectorAll('[data-bcat-all]').forEach((btn) => btn.addEventListener('click', () => {
+    const keys = (grouped.get(btn.dataset.bcatAll) || []).map((d) => d.key);
+    keys.forEach((k) => { if (!state.selectedMetrics.includes(k)) state.selectedMetrics.push(k); });
+    renderQuickPatterns(); renderImportedDataCard(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
+  }));
+  wrap.querySelectorAll('[data-bcat-clr]').forEach((btn) => btn.addEventListener('click', () => {
+    const keys = new Set((grouped.get(btn.dataset.bcatClr) || []).map((d) => d.key));
+    state.selectedMetrics = state.selectedMetrics.filter((k) => !keys.has(k));
     renderQuickPatterns(); renderImportedDataCard(); renderBuilderChips(); renderBuilderTable(); renderInteractiveGuide();
   }));
 }

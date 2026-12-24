@@ -254,38 +254,72 @@ def fetch_kinki_and_mhlw() -> dict[str, Any]:
 def fetch_bodik_facilities() -> dict[str, int]:
     """堺市オープンデータ（BODIK CKAN API）から最新施設CSVを取得"""
     BODIK_FAC_DIR.mkdir(parents=True, exist_ok=True)
-    print("[2/2] 堺市BODIKオープンデータ（施設CSV）を確認・取得中...")
-    targets = {
-        "aed": "AED",
-        "hinanjo": "指定緊急避難場所",
-        "hinan_building": "津波避難ビル",
-        "hoikusho": "保育所",
-        "kodomoen": "認定こども園",
-        "shokibo_hoiku": "小規模保育",
-        "park": "公園",
-        "kaigo": "介護保険事業所",
+    print("[2/3] 堺市BODIKオープンデータ（施設CSV）を確認・取得中...")
+    pkg_targets = {
+        "aed": "271403_sakai_aed",
+        "hinanjo": "271403_sakai_shiteihinansho",
+        "hinan_building": "271403_sakai_siteihinanbiru-kikikanri",
+        "hoikusho": "271403_sakai_minkanhoikusyo-kosei2",
+        "kodomoen": "271403_youhorennkei01",
+        "shokibo_hoiku": "271403_sakai_shokibohoiku",
+        "park": "271403_sakai_park",
+        "kaigo": "271403_sakai_kyotakuservice",
+        "food_r8": "271403__sakai_food_business_all_r8",
+        "boukasuisou": "271403_sakai_boukasuisou",
+        "bunkazai": "271403_sakai_bunkazai",
+        "sports": "271403_sakai_public_sportsgym",
+        "hall": "271403_sakai_public_hall",
+        "toilet": "271403_sakai_public_toilet",
+        "wifi": "271403_sakai_public_wireless_lan",
+        "churinzyo": "271403_sakai_churinzyo",
+        "tourism": "271403_sakai_tourism",
     }
     counts: dict[str, int] = {}
-    for fname, query in targets.items():
+    for fname, pkg_id in pkg_targets.items():
         try:
-            url = f"{BODIK_API_SEARCH}?fq=organization:271403&q={urllib.parse.quote(query)}&rows=5"
-            res = json.loads(http_get(url, timeout=20).decode("utf-8"))
-            pkgs = res.get("result", {}).get("results", [])
+            url = f"https://data.bodik.jp/api/3/action/package_show?id={urllib.parse.quote(pkg_id)}"
+            pkg = json.loads(http_get(url, timeout=20).decode("utf-8")).get("result", {})
             saved = 0
-            for pkg in pkgs:
-                for r in pkg.get("resources", []):
-                    if (r.get("format") or "").upper() == "CSV" and r.get("url"):
-                        csv_bytes = http_get(r["url"], timeout=30)
-                        out_name = f"{fname}_{saved}.csv" if fname == "kaigo" else f"{fname}.csv"
-                        (BODIK_FAC_DIR / out_name).write_bytes(csv_bytes)
-                        saved += 1
-                        if fname != "kaigo":
-                            break
-                if saved > 0 and fname != "kaigo":
-                    break
+            for r in pkg.get("resources", []):
+                if (r.get("format") or "").upper() == "CSV" and r.get("url"):
+                    csv_bytes = http_get(r["url"], timeout=45)
+                    out_name = f"{fname}_{saved}.csv" if fname == "kaigo" else f"{fname}.csv"
+                    (BODIK_FAC_DIR / out_name).write_bytes(csv_bytes)
+                    saved += 1
+                    if fname != "kaigo":
+                        break
             counts[fname] = saved
         except Exception as e:
             print(f"  [WARN] BODIK {fname} 取得スキップ: {e}")
+    return counts
+
+
+def fetch_bodik_census() -> dict[str, int]:
+    """堺市オープンデータ 令和2年国勢調査 小地域集計CSVを取得"""
+    BODIK_CEN_DIR.mkdir(parents=True, exist_ok=True)
+    print("[3/3] 堺市BODIK国勢調査（小地域集計CSV）を確認・取得中...")
+    census_targets = {
+        "t2_pop_foreign.csv": "【第2表】",
+        "t3_age5_avg.csv": "【第3表】",
+        "t11_industry.csv": "【第11表】",
+        "t19_migration_5y.csv": "【第19表】",
+    }
+    counts: dict[str, int] = {}
+    try:
+        url = "https://data.bodik.jp/api/3/action/package_show?id=271403_"
+        pkg = json.loads(http_get(url, timeout=25).decode("utf-8")).get("result", {})
+        for fname, prefix in census_targets.items():
+            out_p = BODIK_CEN_DIR / fname
+            if out_p.exists() and out_p.stat().st_size > 1000:
+                counts[fname] = 1
+                continue
+            for r in pkg.get("resources", []):
+                if prefix in (r.get("name") or "") and r.get("url"):
+                    out_p.write_bytes(http_get(r["url"], timeout=45))
+                    counts[fname] = 1
+                    break
+    except Exception as e:
+        print(f"  [WARN] BODIK Census 取得スキップ: {e}")
     return counts
 
 
@@ -298,7 +332,9 @@ def main():
     print(f"Kinki/MHLW 完了: {kinki_res}")
     if not args.skip_bodik:
         bodik_res = fetch_bodik_facilities()
-        print(f"BODIK 確認完了: {bodik_res}")
+        print(f"BODIK 施設完了: {bodik_res}")
+        cen_res = fetch_bodik_census()
+        print(f"BODIK 国勢調査完了: {cen_res}")
 
 
 if __name__ == "__main__":

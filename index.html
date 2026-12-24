@@ -136,11 +136,12 @@
           <div class="sidebar-section">
             <details id="map-fields-details">
               <summary class="section-label" style="cursor:pointer;margin-bottom:4px;">詳細パネルの表示項目を選ぶ ▾</summary>
-              <div style="display:flex;gap:4px;margin:6px 0;">
-                <button type="button" class="btn btn-sm" id="btn-map-fields-reset">基本に戻す</button>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0;">
+                <button type="button" class="btn btn-sm" id="btn-map-fields-reset">人口系のみ</button>
+                <button type="button" class="btn btn-sm" id="btn-map-fields-all">全選択</button>
                 <button type="button" class="btn btn-sm" id="btn-map-fields-clear">全解除</button>
               </div>
-              <div id="map-inspector-fields" style="display:flex;flex-wrap:wrap;gap:4px;max-height:170px;overflow-y:auto;"></div>
+              <div id="map-inspector-fields" style="max-height:240px;overflow-y:auto;padding-right:2px;"></div>
             </details>
           </div>
 
@@ -199,8 +200,9 @@
             <span id="db-selected-count" style="font-size:11.5px;color:var(--text-muted);font-weight:500;"></span>
           </summary>
           <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-            <button type="button" class="btn btn-sm" id="btn-db-reset-metrics">基本項目に戻す</button>
-            <button type="button" class="btn btn-sm" id="btn-db-clear-metrics">すべて解除 (0項目)</button>
+            <button type="button" class="btn btn-sm" id="btn-db-reset-metrics">人口系のみに戻す</button>
+            <button type="button" class="btn btn-sm" id="btn-db-all-metrics">全選択</button>
+            <button type="button" class="btn btn-sm" id="btn-db-clear-metrics">全解除 (0項目)</button>
           </div>
           <div id="db-metric-chips"></div>
         </details>
@@ -249,7 +251,7 @@
             <div class="card">
               <div class="card-title">
                 <span>1. Excel / CSV 住所データの読み込み</span>
-                <button type="button" class="btn btn-sm btn-primary" id="btn-load-sample-csv">お試しデータ（35件）で試す</button>
+                <button type="button" class="btn btn-sm" id="btn-clear-batch">読込データをクリア</button>
               </div>
 
               <div id="csv-dropzone" class="dropzone" tabindex="0" role="button" aria-label="ExcelまたはCSVファイルをドロップまたはクリックして選択">
@@ -381,33 +383,37 @@
         <!-- Interactive 3-Step Analytics Wizard -->
         <div id="interactive-guide-card" class="step-wizard-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <strong style="font-size:14px;">対話式かんたん分析ガイド（3ステップ）</strong>
-            <span id="guide-status-badge" style="font-size:11.5px;color:var(--primary);font-weight:700;">公的データ準備完了</span>
+            <div>
+              <strong style="font-size:14.5px;">対話式かんたん分析ナビ（3ステップで集計・グラフ・地図化）</strong>
+              <span id="guide-status-badge" class="badge-stat" style="margin-left:8px;">公的データ準備完了</span>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-all-analytics" title="選択項目・自作指標・フィルター・比較・取込結果を初期状態に戻します">集計・分析をすべてクリア</button>
           </div>
-          <div class="step-wizard-grid">
-            <div class="step-box">
-              <span class="step-badge">STEP 1：使うデータを選ぶ</span>
-              <div style="font-size:12px;color:var(--text-muted);" id="step1-status-text">現在は堺市公式・近畿厚生局の公的データを読み込み済みです。</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-sm btn-primary" id="btn-step1-import">Excel / CSVを取り込む ↗</button>
-                <button type="button" class="btn btn-sm" id="btn-step1-sample">お試し35件で体験</button>
+          <div class="wizard-flow">
+            <div class="step-box step-box-active">
+              <span class="step-badge">STEP 1：データを選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);line-height:1.45;" id="step1-status-text">堺市の公的統計データ（人口・国勢調査・暮らし・産業・施設・医療）を読み込み済みです。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-step1-import">自分のExcel/CSVを追加 ↗</button>
               </div>
             </div>
+            <div class="wizard-arrow" aria-hidden="true">→</div>
             <div class="step-box">
-              <span class="step-badge">STEP 2：集計したい項目を選ぶ</span>
-              <div style="font-size:12px;color:var(--text-muted);" id="step2-status-text">現在 1 項目を選択中（下のボタンやチップで自由に追加・削除）</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-sm" id="btn-step2-focus-patterns">主要パターンを追加 ▾</button>
+              <span class="step-badge">STEP 2：見たい項目を選ぶ</span>
+              <div style="font-size:12px;color:var(--text-muted);line-height:1.45;" id="step2-status-text">現在 1 項目を選択中（下のカテゴリ別チップや主要パターンで自由に追加・削除）</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                <button type="button" class="btn btn-sm" id="btn-step2-focus-patterns">主要パターンを見る ↓</button>
                 <button type="button" class="btn btn-sm" id="btn-step2-add-imported" hidden>取込項目をすべて追加</button>
               </div>
             </div>
+            <div class="wizard-arrow" aria-hidden="true">→</div>
             <div class="step-box">
-              <span class="step-badge">STEP 3：見方・出力先を選ぶ</span>
-              <div style="font-size:12px;color:var(--text-muted);">選んだ項目で表・グラフ・クロス集計・地図を自在に切り替えます。</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-sm" id="btn-step3-chart">グラフへ ↓</button>
-                <button type="button" class="btn btn-sm" id="btn-step3-crosstab">クロス集計へ ↓</button>
-                <button type="button" class="btn btn-sm" id="btn-step3-map">地図で色分け ↗</button>
+              <span class="step-badge">STEP 3：分析・出力する</span>
+              <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">集計表・4種グラフ・クロス集計・地図・Excel/PPTX/PDFへすぐ反映できます。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                <button type="button" class="btn btn-sm" id="btn-step3-chart">グラフ ↓</button>
+                <button type="button" class="btn btn-sm" id="btn-step3-crosstab">クロス集計 ↓</button>
+                <button type="button" class="btn btn-sm" id="btn-step3-map">地図へ ↗</button>
               </div>
             </div>
           </div>
@@ -710,23 +716,30 @@
       <button type="button" class="btn btn-sm" id="btn-close-help" aria-label="閉じる">閉じる</button>
     </div>
     <div class="dialog-body">
-      <h2 style="font-size:14px;margin:0 0 6px;">1. 地図マップ（1件の住所確認・地域把握）</h2>
+      <h2 style="font-size:14px;margin:0 0 6px;color:var(--primary);">1. 地図マップ（移動・ズーム・色分け・詳細確認）</h2>
       <ul style="margin:0 0 12px;padding-left:18px;">
-        <li><strong>住所・学校名クイック検索</strong>：住所1件を入力すると小学校区・中学校区を判定して地図上で表示します。</li>
-        <li><strong>色分けテーマ</strong>：人口・国勢調査・近畿厚生局医療・公的施設・読込データ・自作指標で地図を色分けできます。</li>
+        <li><strong>移動と拡大縮小</strong>：地図の上をそのままドラッグ（スマホは1本指スワイプ）で移動、ホイールや2本指ピンチ操作で拡大・縮小できます。</li>
+        <li><strong>色分けと詳細表示</strong>：左側の「色分けテーマ」と「配色パターン（5段階分位数）」で地域差を可視化できます。校区をクリックすると右パネルに詳細データが表示されます。</li>
+        <li><strong>表示項目のカスタマイズ</strong>：初期は人口系項目を表示します。左側の「詳細パネルの表示項目を選ぶ」から、カテゴリ単位の全選択／全解除や個別項目の追加・削除が自由にできます。</li>
       </ul>
-      <h2 style="font-size:14px;margin:0 0 6px;">2. 一覧データベース（公式マスタ検索・CSV出力）</h2>
+
+      <h2 style="font-size:14px;margin:0 0 6px;color:var(--primary);">2. 一覧データベース（公式マスタ・表示列カスタマイズ）</h2>
       <ul style="margin:0 0 12px;padding-left:18px;">
-        <li>小学校区（92）・中学校区（43）・町丁ルール（510）・指定校変更許可区域（57）の公式一覧を検索・CSV出力できます。</li>
+        <li>小学校区（92）・中学校区（43）・町丁ルール（510）・指定校変更許可区域（57）を検索・CSV出力できます。</li>
+        <li>「表示項目のカスタマイズ」で選んだ項目は、一覧表の列と地図詳細パネルの両方に反映されます。</li>
       </ul>
-      <h2 style="font-size:14px;margin:0 0 6px;">3. 住所リスト校区判定（Excel / CSV 一括処理）</h2>
+
+      <h2 style="font-size:14px;margin:0 0 6px;color:var(--primary);">3. 住所リスト校区判定（自分のExcel / CSVを取り込む）</h2>
       <ul style="margin:0 0 12px;padding-left:18px;">
-        <li>Excel（<code>.xlsx</code> / <code>.xls</code>）やCSVを読み込み、シート・見出し行・住所列・<strong>複数の区分列</strong>・<strong>複数の数値項目列</strong>を指定して一括判定し、自由統計・グラフへそのまま連携できます。</li>
+        <li>手元の Excel（<code>.xlsx</code> / <code>.xls</code>）や CSV、Excelからのコピー貼り付けに対応しています。</li>
+        <li>シート・見出し行・住所列に加えて、集計したい<strong>区分列（複数可）</strong>と<strong>数値列（複数可）</strong>を指定して判定を実行すると、そのまま自由統計・グラフ・地図に連携できます。</li>
       </ul>
-      <h2 style="font-size:14px;margin:0 0 6px;">4. 自由統計・比較分析（絞り込み・クロス集計・高度グラフ・各種出力）</h2>
-      <ul style="margin:0;padding-left:18px;">
-        <li>初期表示は「総人口」のみ。必要な項目や「ワンクリック主要パターン（計算式付き）」を自由に選び、全解除も可能です。</li>
-        <li>「棒グラフ」「積み上げ棒」「複合2軸（棒＋折線）」「散布図（市平均4象限）」「2軸クロス集計」を利用でき、結果を <strong>CSV / Excel (.xlsx) / PowerPoint (.pptx) / PDF</strong> で出力できます。</li>
+
+      <h2 style="font-size:14px;margin:0 0 6px;color:var(--primary);">4. 自由統計・比較分析（対話式3ステップ・高度グラフ・各種出力）</h2>
+      <ul style="margin:0 0 12px;padding-left:18px;">
+        <li><strong>対話式ナビ</strong>：STEP1（公的データ／Excel・CSV追加）→ STEP2（主要パターンやカテゴリ別チップで項目選択）→ STEP3（グラフ・クロス集計・地図へ反映）の順に進められます。</li>
+        <li><strong>自由なクリアと初期化</strong>：「全解除」で0項目に、「集計・分析をすべてクリア」でフィルター・自作指標・取込データを含めて初期状態に戻せます。</li>
+        <li><strong>豊富な分析と出力</strong>：棒・積み上げ・複合2軸・散布図の4種グラフと、自由な2軸クロス集計に対応し、<strong>CSV / Excel (.xlsx) / PowerPoint (.pptx) / PDF</strong> で出力できます。</li>
       </ul>
     </div>
     <div class="dialog-foot">
